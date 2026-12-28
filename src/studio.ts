@@ -3,7 +3,7 @@ import { type Opened, openBrowser } from './browser.js'
 import { type Bundle, Bundles } from './bundle.js'
 import { type ClipPlan, planClip, secondOf, spanOf, timeFor } from './clip.js'
 import { deadline, Late, Queue, until } from './queue.js'
-import { rowsOf, planSheet } from './sheet.js'
+import { looksOf, planSheet, rowsOf } from './sheet.js'
 import { type Film, Gone, PageError, Scene } from './scene.js'
 import { ShotError } from './shot-error.js'
 import type { ClipFacts, Facts, Job, Shot } from './types.js'
@@ -139,9 +139,7 @@ export class Studio {
       if (job.clip) refuseStill(job, scene)
       else if (!summary.looks) refuseViews(job)
       const rows = rowsOf(summary.rows, job.rows)
-      const still = planSheet({ ...job, rows })
-      const looks = still.cells.map(({ look }) => look)
-      const lasting = job.clip ? await scene.lasts(looks, signal, late) : []
+      const lasting = job.clip ? await scene.lasts(looksOf({ views: job.views, rows }), signal, late) : []
       const ends = lasting.length ? Math.max(...lasting.map((one) => one.seconds)) : undefined
       const clip =
         job.clip &&
@@ -152,7 +150,7 @@ export class Studio {
           lasting.flatMap((one) => one.moments ?? []),
         )
       if (clip) time.allow(timeFor(clip.frames, { heavy: lasting.length > 0 && !browser.card }))
-      const plan = clip?.sheet ?? still
+      const plan = clip?.sheet ?? planSheet({ ...job, rows })
       const started = performance.now()
       const film = clip && (await scene.film(clip, signal, late))
       const { png, pictures } = film ?? (await scene.take(plan, signal, late))

@@ -131,7 +131,8 @@ function clipOf(request: Request, { name }: Kind): Clip | undefined {
     fps: numberIn(clip.fps, 'clip.fps', FPS, [1, 120]),
     ...(clip.format && { format: clip.format }),
   }
-  if (wanted.to !== undefined) framesOf({ ...wanted, to: wanted.to })
+  // A film may end before that.
+  if (wanted.to !== undefined && film === undefined) framesOf({ ...wanted, to: wanted.to })
   return wanted
 }
 

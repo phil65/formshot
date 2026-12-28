@@ -65,7 +65,7 @@ ${FILM_GUIDE}`,
     properties: {
       what: {
         description:
-          'The path of a file (villa.house.json, anna.person.yaml, scene.ts), or the text itself: {body: {build: woman}}. A list for several people.',
+          'The path of a file (villa.house.json, anna.person.yaml, scene.ts), or the text itself: {body: {build: woman}}. A list for several people. Not needed when film is a file that says what it shows.',
         anyOf: [words, { type: 'object' }, { type: 'array', items: { anyOf: [words, { type: 'object' }] } }],
       },
       kind: {
@@ -129,7 +129,6 @@ ${FILM_GUIDE}`,
         description: `Also writes the picture to this path, as PNG and in full size. For a clip the path of the video, .mp4 or .webm; without it that is a temporary file, which the text names: only the last ${KEPT} stay, and none when this server ends.`,
       },
     },
-    required: ['what'],
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
 } as const

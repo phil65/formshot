@@ -84,17 +84,27 @@ export function rowsOf(scene: Look[], asked: Look[]): Look[] {
   )
 }
 
+/** What each cell shows, in their order: a row's views one after the other. */
+export const looksOf = ({ views, rows }: Pick<SheetWishes, 'views' | 'rows'>): Look[] =>
+  rows.flatMap(({ label: _, ...rest }) => views.map(({ label: __, ...view }) => ({ ...rest, ...view })))
+
 export function planSheet({ views, rows, width, height, background, labels, across, wrap }: SheetWishes): Plan {
   const many = views.length * rows.length > 1
   const line = (labels ?? many) ? LINE : 0
   const tall = height + line
   const named = views.map(viewLabel)
   const grid = across ? besides(rows.length, views.length, wrap) : below(rows.length, views.length, width)
-  const cells = rows.flatMap(({ label: row, ...rest }, r) =>
-    views.map(({ label: _, ...view }, v): Cell => {
+  const looks = looksOf({ views, rows })
+  const cells = rows.flatMap(({ label: row }, r) =>
+    views.map((_, v): Cell => {
       const [column, down] = grid.at(r, v)
       const label = [rows.length > 1 || views.length < 2 ? row : '', views.length > 1 || !row ? named[v] : '']
-      return { look: { ...rest, ...view }, label: label.filter(Boolean).join(' · '), x: column * width, y: down * tall }
+      return {
+        look: looks[r * views.length + v]!,
+        label: label.filter(Boolean).join(' · '),
+        x: column * width,
+        y: down * tall,
+      }
     }),
   )
   const plan = { width: grid.columns * width, height: grid.rows * tall, size: { width, height }, line, cells }

@@ -67,7 +67,10 @@ export interface Built {
    * and as fast as they are drawn, so nothing may go by the clock, by `requestAnimationFrame` or by what was drawn before.
    */
   moves?: true
-  /** Of a look that has an end of its own (a film): a clip is all of it when nobody says from when to when, and never longer. */
+  /**
+   * Of a look that has an end of its own (a film): a clip is all of it when nobody says from when to when, and never longer.
+   * With several looks it goes on until the last one ends, and the others show their end.
+   */
   lasts?(look: Look): Lasting | Promise<Lasting>
   /** What was built, with the names a view can use. */
   says?: string[]

@@ -163,7 +163,8 @@ A clip of a house is a film in formhouse's own words (`film()`, read by its `rea
   lies over it; when these are few, more in between) and what is wrong (`checkFilm`). What would be wrong in any film without a program (`follow`, `way`,
   `from: before`) is refused.
 - **Every film is made ready anew** for each clip and each single second: snow and shadows go on from the picture
-  before, and the same film has to be the same whatever was drawn earlier. That costs a card a tenth of a second or two.
+  before, and the same film has to be the same whatever was drawn earlier. (Flakes have no place that belongs to a second, though: those of a clip
+  that begins at 4 s are others than those in a whole film.) That costs a card a tenth of a second or two.
 - **Nearly black** (`dark`) is measured in each frame with formhouse's own limit, less the film's own fades.
 - **No flight between views** (`--view south,kitchen --clip 0..8`). formhouse's `fly` leads from one camera to
   another in a straight line around what it looks at, through walls where there are any, and a view that cuts the house open can't

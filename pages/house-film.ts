@@ -50,7 +50,9 @@ export class Films {
     }
   }
 
-  async look({ film: given, at = 0 }: Look, { width, height, clip }: Frame): Promise<Taken> {
+  async look({ film: given, at = 0 }: Look, { width, height, all, clip }: Frame): Promise<Taken> {
+    if (clip?.at === 0 && new Set(all.map(({ film }) => film)).size > 1)
+      throw new Error('One film at a time: each is a clip of its own.')
     const time = Number(at)
     const { film, rehearsal } = this.#read(given)
     const { seconds } = rehearsal

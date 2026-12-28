@@ -68,7 +68,7 @@ test('a film: all of it, its stills, and the same from a kept scene and in anoth
 })
 
 test('a span of it, and single seconds as pictures', async () => {
-  const part = await draw({ what: house(), film: tour, clip: { ...small.clip, from: 0.5, to: 9 } })
+  const part = await draw({ what: house(), film: tour, clip: { ...small.clip, from: 0.5, to: 900 } })
   expect(part.facts.clip).toMatchObject({ from: 0.5, to: 1, frames: 3 })
   expect(part.facts.notes.join()).toContain('The film is over at 1.00 s')
   await expect(draw({ what: house(), film: tour, clip: { from: 2 } })).rejects.toThrow('over at 1.00 s')
@@ -87,6 +87,10 @@ test('a film with errors is not drawn, and each of them is named', async () => {
   )
   const program = { shots: [[{ focus: 'house' }]], things: [{ what: 'table', from: 'before' }] }
   await expect(draw({ what: house(), film: program })).rejects.toThrow('things 1: from: before needs a program')
+  const two = [{ film: tour }, { film: [{ focus: 'house' }] }]
+  await expect(draw({ what: house(), views: two, ...small, clip: { to: 1, fps: 2 } })).rejects.toThrow(
+    'One film at a time',
+  )
   await expect(draw({ what: house(), clip: { to: 1 } })).rejects.toThrow('A clip of a house is a film')
 })
 

@@ -169,6 +169,12 @@ test('several people are beside each other, and few of many frames are stills', 
   expect(stills.cells[4]).toMatchObject({ label: '1.71 s', x: 0, y: 353 })
 })
 
+test('many people are planned as the clip they make, not as a sheet that nobody asked for', async () => {
+  const rows = Array.from({ length: 70 }, (_, wait) => ({ wait }))
+  const job = { what: ball, rows, height: 240, labels: false, clip: { ...webm, to: 0.25 } }
+  expect((await draw(job)).facts.clip).toMatchObject({ width: 11_200, height: 240 })
+})
+
 test('the sheet of stills stays small enough for a canvas, however tall a frame is', () => {
   const request = { what: ball, clip: { to: 1, fps: 8 }, width: 400, height: 8192, views: ['a', 'b'] }
   const job = readRequest({ ...request, labels: false, across: false, rows: [{}] })
