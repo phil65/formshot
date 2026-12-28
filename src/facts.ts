@@ -74,8 +74,14 @@ export function factsText(facts: Facts): string {
     ...block('the page wrote', lines),
     ...notes.map((note) => `note: ${note}`),
     times(facts),
-    `${renderer}; ${browser}; ${Object.entries(libs)
-      .map((pair) => pair.join(' '))
-      .join(', ')}`,
+    [
+      renderer,
+      browser,
+      Object.entries(libs)
+        .map((pair) => pair.join(' '))
+        .join(', '),
+    ]
+      .filter(Boolean)
+      .join('; '),
   ].join('\n')
 }

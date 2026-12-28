@@ -1,9 +1,9 @@
 /** Draws jobs: opens the browsers, and keeps the scenes for the next look at them. */
 import { type Opened, openBrowser } from './browser.js'
 import { type Bundle, Bundles } from './bundle.js'
-import { type ClipPlan, planClip, secondOf, spanOf, timeFor } from './clip.js'
+import { type ClipPlan, type End, endOf, planClip, secondOf, spanOf, timeFor } from './clip.js'
 import { deadline, Late, Queue, until } from './queue.js'
-import { looksOf, planSheet, rowsOf } from './sheet.js'
+import { fitted, looksOf, planSheet, rowsOf } from './sheet.js'
 import { type Film, Gone, PageError, Scene } from './scene.js'
 import { ShotError } from './shot-error.js'
 import type { ClipFacts, Facts, Job, Shot } from './types.js'
@@ -116,12 +116,13 @@ export class Studio {
     await Promise.all(browsers.map((one) => one.then(({ browser }) => browser.close()).catch(() => {})))
   }
 
-  async #draw(job: Job, signal: AbortSignal, time: Time): Promise<Shot> {
+  async #draw(asked: Job, signal: AbortSignal, time: Time): Promise<Shot> {
     const { signal: late } = time
     const began = performance.now()
     const times: Facts['seconds'] = { pictures: 0, total: 0 }
     let entry: Entry | undefined
     let opened: Opened | undefined
+    let job = asked
     try {
       const [bundle, browser] = await until(
         signal,
@@ -136,16 +137,17 @@ export class Studio {
       const scene = await until(signal, entry.opening)
       if (!found.kept) times.build = scene.seconds
       const { summary } = scene
+      job = { ...asked, ...fitted(asked, summary.size) }
       if (job.clip) refuseStill(job, scene)
       else if (!summary.looks) refuseViews(job)
       const rows = rowsOf(summary.rows, job.rows)
       const lasting = job.clip ? await scene.lasts(looksOf({ views: job.views, rows }), signal, late) : []
-      const ends = lasting.length ? Math.max(...lasting.map((one) => one.seconds)) : undefined
+      const end = endOf(lasting)
       const clip =
         job.clip &&
         planClip(
           job,
-          spanOf(job.clip, ends),
+          spanOf(job.clip, end),
           rows,
           lasting.flatMap((one) => one.moments ?? []),
         )
@@ -171,7 +173,7 @@ export class Studio {
           const { label, look } = plan.cells[i]!
           return { label, look, ...one, seconds: rounded(one.seconds) }
         }),
-        ...{ console: scene.console, notes: [...browser.notes, ...(film ? clipNotes(job, film, ends) : [])] },
+        ...{ console: scene.console, notes: [...browser.notes, ...(film ? clipNotes(job, film, end) : [])] },
       }
       return { png: Buffer.from(png, 'base64'), facts, ...(film && { video: film.video }) }
     } catch (error) {
@@ -278,8 +280,9 @@ function refuseViews({ name, views, rows }: Job): void {
 }
 
 /** A clip asks for a second each time, and a page that can't be asked for one would stand still in it. */
-function refuseStill({ name }: Job, { summary }: Scene): void {
+function refuseStill({ name, own }: Job, { summary }: Scene): void {
   if (summary.moves) return
+  if (own) throw new ShotError(`Nothing moves in ${name}, so there is no clip of it: ask for a picture.`)
   throw new ShotError(
     summary.looks
       ? `${name} doesn't say that it can move: its build has to return \`moves: true\`, and its look has to draw the second it gets as \`at\` (docs/design.md, "The page contract").`
@@ -307,10 +310,10 @@ function clipFacts(plan: ClipPlan, { format, codec, bytes, seconds, dark }: Film
   }
 }
 
-function clipNotes({ clip, width, height }: Job, { format }: Film, ends: number | undefined): string[] {
+function clipNotes({ clip, width, height }: Job, { format }: Film, end: End | undefined): string[] {
   return [
-    ...(ends !== undefined && clip!.to !== undefined && clip!.to > ends + 0.005
-      ? [`The film is over at ${ends.toFixed(2)} s, and so is the clip.`]
+    ...(end && !end.goesOn && clip!.to !== undefined && clip!.to > end.seconds + 0.005
+      ? [`It is over at ${end.seconds.toFixed(2)} s, and so is the clip.`]
       : []),
     ...(!clip!.format && format === 'webm'
       ? ['WebM and not MP4: this browser writes no H.264, or none this large. Google Chrome does.']

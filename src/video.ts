@@ -6,14 +6,10 @@ import type { ClipWish, Shot, VideoFormat } from './types.js'
 
 const isVideo = (ending: string): ending is VideoFormat => ending === 'mp4' || ending === 'webm'
 
-/** The clip with the format that its file is named after. Undefined: a picture is asked for, and `path` is one. */
+/** The clip with the format that its file is named after: a name like that asks for one. Undefined: a picture is asked for. */
 export function clipFor(path: string | undefined, clip: ClipWish | undefined): ClipWish | undefined {
   const ending = path === undefined ? '' : extname(path).slice(1).toLowerCase()
-  if (!clip) {
-    if (isVideo(ending))
-      throw new ShotError(`${path} is a video, which needs its seconds: --clip 0..3 (clip: {to: 3}).`)
-    return undefined
-  }
+  if (!clip) return isVideo(ending) ? { format: ending } : undefined
   if (path === undefined) return clip
   if (!isVideo(ending))
     throw new ShotError(

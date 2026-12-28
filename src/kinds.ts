@@ -16,28 +16,42 @@ export interface Kind {
   films: boolean
   /** Several of them can be in one picture. */
   several: boolean
+  /** Its page can know when it is over, so a clip needs no seconds. */
+  ends: boolean
+  /** Its files are read in the page: the input is `{ name, text }`, as it is for anything that begins with `<`. */
+  source: boolean
   file: RegExp
   /** Whether data without such a name are one. */
   holds(data: Record<string, unknown>): boolean
 }
+
+/** SVG or HTML, and not YAML or JSON. */
+export const isMarkup = (text: string): boolean => /^\s*</.test(text)
 
 const has = (data: Record<string, unknown>, ...fields: string[]) => fields.some((field) => Object.hasOwn(data, field))
 
 export const KINDS: readonly Kind[] = [
   {
     ...{ name: 'house', width: 1024, height: 768, entry: join(PAGES, 'house.ts') },
-    ...{ several: false, films: true },
+    ...{ several: false, films: true, ends: false, source: false },
     file: /\.(house\.(json|ya?ml)|haus)$/i,
     holds: (data) => has(data, 'floors', 'roofs', 'housewizard'),
   },
   {
     ...{ name: 'person', width: 400, height: 640, entry: join(PAGES, 'person.ts') },
-    ...{ several: true, films: false },
+    ...{ several: true, films: false, ends: false, source: false },
     file: /\.person\.(json|ya?ml)$/i,
     holds: (data) => has(data, 'body', 'face', 'wear', 'hair', 'skin', 'style', 'manner', 'seed', 'look'),
   },
   {
-    ...{ name: 'page', width: 1024, height: 768, several: false, films: true },
+    ...{ name: 'svg', width: 1024, height: 768, entry: join(PAGES, 'svg.ts') },
+    ...{ several: false, films: false, ends: true, source: true },
+    file: /\.(svg|html?)$/i,
+    holds: ({ text }) => typeof text === 'string' && isMarkup(text),
+  },
+  {
+    ...{ name: 'page', width: 1024, height: 768 },
+    ...{ several: false, films: true, ends: true, source: false },
     file: /\.[cm]?[jt]sx?$/i,
     holds: () => false,
   },

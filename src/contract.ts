@@ -15,6 +15,11 @@ export interface Host {
    * `Refused`, whose message tells the caller how to allow it.
    */
   file(name: string): Promise<Uint8Array | null>
+  /**
+   * What the page shows now, its upper left corner, in this many pixels: for what a browser draws and no canvas has (SVG,
+   * HTML). The frame it takes is made for it, so whatever was set before is in it.
+   */
+  photograph(size: { width: number; height: number }): Promise<ImageBitmap>
 }
 
 export interface Frame {
@@ -54,12 +59,18 @@ export interface Lasting {
   seconds: number
   /** The seconds to see if one sees only some: the stills of a clip. Default: evenly spaced ones. */
   moments?: number[]
+  /** Frames a second it was made for: those of a clip when nobody says how many. */
+  fps?: number
+  /** Something is there after its seconds, too, a new round or how it ended: a clip may be longer. */
+  goesOn?: true
   says?: string[]
   /** What looks wrong with it, and what to write instead. */
   warnings?: string[]
 }
 
 export interface Built {
+  /** Of its own, in pixels: the size of a picture when nobody asks for one. With only one side asked for the other follows. */
+  size?: { width: number; height: number }
   /** The picture from this camera. Cheap, called many times, and the same for the same look whatever came before. */
   look(look: Look, frame: Frame): Taken | Promise<Taken>
   /**

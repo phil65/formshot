@@ -7,23 +7,22 @@ export type VideoFormat = 'mp4' | 'webm'
 export interface ClipWish {
   /** Seconds. Default 0. */
   from?: number
-  /** Default: the end of a film; everything else needs one. */
+  /** Default: the end of what has one (a film, an SVG that moves); everything else needs it. */
   to?: number
-  /** Frames a second. Default 24. */
+  /** Frames a second. Default: those it was made for, else 24. */
   fps?: number
   /** Default: MP4 where the browser can write it, else WebM. */
   format?: VideoFormat
 }
 export interface Clip extends ClipWish {
   from: number
-  fps: number
 }
 
 /** A picture as somebody asks for it: every field but `what` (or `film`) may be left out. */
 export interface Request {
   /** A file, the text itself (`{body: {build: man}}`), or the data; several where the kind takes them (people). */
   what?: unknown
-  /** `house`, `person`, `page`, or the file of a page entry of one's own. Default: by the name and what is in it. */
+  /** `house`, `person`, `svg`, `page`, or the file of a page entry of one's own. Default: by the name and what is in it. */
   kind?: string
   /**
    * Of a house: a film file, its text or its data, or the name of one that is kept with the house. All of it is a clip, or
@@ -38,7 +37,7 @@ export interface Request {
   clip?: ClipWish
   /** For the building, as far as the kind has any. */
   options?: Record<string, unknown>
-  /** Of one picture, in pixels. */
+  /** Of one picture, in pixels. Default: its own size if it has one; with one side given the other follows. */
   width?: number
   height?: number
   background?: string
@@ -77,6 +76,8 @@ export interface Job {
   clip?: Clip
   width: number
   height: number
+  /** The sides nobody asked for: what has a size of its own gets that. */
+  free?: ('width' | 'height')[]
   background?: string
   labels?: boolean
   across?: boolean

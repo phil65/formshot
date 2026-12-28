@@ -1,8 +1,7 @@
 /** The words of the command, read into a request. */
 import { parseArgs } from 'node:util'
-import { FPS } from './clip.js'
 import type { Look } from './contract.js'
-import { clipWished, filmFirst, isFilm } from './film.js'
+import { clipWished, filmFirst } from './film.js'
 import { isText, readText } from './read.js'
 import { messageOf, ShotError } from './shot-error.js'
 import type { ClipWish, Request } from './types.js'
@@ -83,17 +82,13 @@ function sizeIn(text: string): Pick<Request, 'width' | 'height'> {
 }
 
 /** `0..3`, or only `3`. */
-function clipIn(text: string | undefined, fps: string | undefined, film: boolean): ClipWish | undefined {
-  if (text === undefined) {
-    if (film && fps !== undefined) return { fps: number(fps, 'fps') }
-    if (fps !== undefined)
-      throw new ShotError(`--fps is for a clip, which needs its seconds: --clip 0..3 --fps ${fps}.`)
-    return undefined
-  }
+function clipIn(text: string | undefined, fps: string | undefined): ClipWish | undefined {
+  const rate = fps === undefined ? undefined : { fps: number(fps, 'fps') }
+  if (text === undefined) return rate
   const parts = text.split('..')
   if (parts.length > 2) throw new ShotError(`--clip takes the seconds from and to, like 0..3, not "${text}".`)
   const [from, to] = parts.length === 2 ? parts : ['0', text]
-  return { from: number(from!, 'clip'), to: number(to!, 'clip'), fps: fps === undefined ? FPS : number(fps, 'fps') }
+  return { from: number(from!, 'clip'), to: number(to!, 'clip'), ...rate }
 }
 
 /** `jaw_drop=0.6,lip_corner_puller_l`: one face; without a number it is 1. */
@@ -133,7 +128,7 @@ export function readWords(args: string[]): Command {
     ...{ pose: all(values.pose), mood: all(values.mood), shapes: (values.shape ?? []).map(shapesIn) },
     ...{ shading: all(values.shading), at },
   }).map((one) => (orders ? { ...one, orders } : one))
-  const clip = clipIn(values.clip, values.fps, values.film !== undefined || isFilm(positionals))
+  const clip = clipIn(values.clip, values.fps)
   // Several people who move: a row for each, their seconds side by side.
   const moving = orders !== undefined && positionals.length > 1 && at.length > 0
   const request = filmFirst({

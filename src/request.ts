@@ -4,9 +4,10 @@ import { basename, dirname, resolve } from 'node:path'
 import { FPS, framesOf, NO_END } from './clip.js'
 import type { Look } from './contract.js'
 import { clipWished, type Film, filmFirst, readFilm, shownBy } from './film.js'
-import { type Kind, kindNamed, KINDS } from './kinds.js'
+import { isMarkup, type Kind, kindNamed, KINDS } from './kinds.js'
 import { isRecord, isText, pathOf, readText } from './read.js'
 import { placeOf } from './root-of.js'
+import { SIDE } from './sheet.js'
 import { ShotError } from './shot-error.js'
 import type { Clip, Job, Request } from './types.js'
 
@@ -18,17 +19,22 @@ interface Given {
 
 const isCode = (path: string) => kindNamed('page')!.file.test(path)
 
-function read(one: unknown, cwd: string): Given {
+const kindOfFile = (path: string) => KINDS.find(({ file }) => file.test(path))
+
+/** `kind`: the one that was named. */
+function read(one: unknown, cwd: string, kind?: Kind): Given {
   if (typeof one !== 'string') return { data: one }
-  if (isText(one)) return { data: readText(one, 'The text') }
+  if (isText(one)) return { data: isMarkup(one) ? { text: one } : readText(one, 'The text') }
   const path = pathOf(one, cwd)
-  return isCode(path) ? { path } : { path, data: readText(readFileSync(path, 'utf8'), path) }
+  const { source = false } = kind ?? kindOfFile(path) ?? {}
+  if (isCode(path) && !source) return { path }
+  const text = readFileSync(path, 'utf8')
+  return { path, data: source || isMarkup(text) ? { name: basename(path), text } : readText(text, path) }
 }
 
 /** The kind by the file's name, else by what is in it. */
 function kindOf({ path, data }: Given): Kind {
-  const kind =
-    KINDS.find(({ file }) => path && file.test(path)) ?? KINDS.find(({ holds }) => isRecord(data) && holds(data))
+  const kind = (path && kindOfFile(path)) || KINDS.find(({ holds }) => isRecord(data) && holds(data))
   if (kind) return kind
   const names = KINDS.map(({ name }) => name).join(', ')
   throw new ShotError(
@@ -46,7 +52,7 @@ function wantedKind(word: string, cwd: string): Kind {
 }
 
 /** `villa` of `/houses/villa.house.json`. */
-const shortName = (path: string) => basename(path).replace(/(\.(house|person))?\.[^.]+$/i, '')
+const shortName = (path: string) => basename(path).replace(/(\.(house|person|draw|clip))?\.[^.]+$/i, '')
 
 function nameOf(given: Given[], kind: Kind): string {
   const names = given.map(({ path, data }) => {
@@ -113,13 +119,13 @@ function checkFields(request: Record<string, unknown>): void {
 
 const CLIP_FIELDS = ['from', 'to', 'fps', 'format']
 
-function clipOf(request: Request, { name }: Kind): Clip | undefined {
+function clipOf(request: Request, { name, ends }: Kind): Clip | undefined {
   const { film, views, rows } = request
   const clip = clipWished(request)
   if (clip === undefined) return undefined
   const strange = Object.keys(clip).find((key) => !CLIP_FIELDS.includes(key))
   if (strange) throw new ShotError(`A clip has no "${strange}". There are: ${CLIP_FIELDS.join(', ')}, like {to: 3}.`)
-  if (clip.to === undefined && film === undefined) throw new ShotError(NO_END)
+  if (clip.to === undefined && film === undefined && !ends) throw new ShotError(NO_END)
   if (clip.format !== undefined && !['mp4', 'webm'].includes(clip.format))
     throw new ShotError(`The format of a clip is mp4 or webm, not ${JSON.stringify(clip.format)}.`)
   if ([views, rows].flat().some((look) => isRecord(look) && look.at !== undefined))
@@ -128,11 +134,11 @@ function clipOf(request: Request, { name }: Kind): Clip | undefined {
   const wanted = {
     from: numberIn(clip.from, 'clip.from', 0, second),
     ...(clip.to !== undefined && { to: numberIn(clip.to, 'clip.to', 0, second) }),
-    fps: numberIn(clip.fps, 'clip.fps', FPS, [1, 120]),
+    ...(clip.fps !== undefined && { fps: numberIn(clip.fps, 'clip.fps', FPS, [1, 120]) }),
     ...(clip.format && { format: clip.format }),
   }
-  // A film may end before that.
-  if (wanted.to !== undefined && film === undefined) framesOf({ ...wanted, to: wanted.to })
+  // What has an end may have it before that, and frames of its own.
+  if (wanted.to !== undefined && film === undefined && !ends) framesOf({ fps: FPS, ...wanted, to: wanted.to })
   return wanted
 }
 
@@ -180,9 +186,10 @@ export function readRequest(asked: Request, cwd = process.cwd()): Job {
   if (!what.length || what.some((one) => one === undefined || one === null || one === '')) {
     throw new ShotError('Say what to draw: a file, or the text itself in braces.')
   }
-  const given = what.map((one) => read(one, cwd))
+  const named = request.kind === undefined ? undefined : wantedKind(request.kind, cwd)
+  const given = what.map((one) => read(one, cwd, named))
   const first = given[0]!
-  const kind = request.kind === undefined ? kindOf(first) : wantedKind(request.kind, cwd)
+  const kind = named ?? kindOf(first)
   if (given.length > 1 && !kind.several) {
     throw new ShotError(`One ${kind.name} at a time: ${given.length} were given. Several people can be in one picture.`)
   }
@@ -192,6 +199,7 @@ export function readRequest(asked: Request, cwd = process.cwd()): Job {
   const views = viewsOf(request, film, kind)
   const clip = clipOf({ ...request, film }, kind)
   const [width, height] = sizeOf(film, clip, kind)
+  const free = film ? [] : (['width', 'height'] as const).filter((side) => request[side] === undefined)
   return {
     kind: kind.name,
     entry: kind.entry ?? first.path!,
@@ -206,8 +214,9 @@ export function readRequest(asked: Request, cwd = process.cwd()): Job {
     views,
     rows: lookList(request.rows, 'rows') ?? [{}],
     ...(clip && { clip }),
-    width: Math.round(numberIn(request.width, 'width', width, [16, 8192])),
-    height: Math.round(numberIn(request.height, 'height', height, [16, 8192])),
+    width: Math.round(numberIn(request.width, 'width', width, SIDE)),
+    height: Math.round(numberIn(request.height, 'height', height, SIDE)),
+    ...(free.length && { free }),
     ...(request.background !== undefined && { background: request.background }),
     ...(request.labels !== undefined && { labels: request.labels }),
     ...(request.across !== undefined && { across: request.across }),

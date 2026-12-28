@@ -1,5 +1,5 @@
 /** A clip: which seconds are drawn, how many frames of what size that makes, and which of them are its stills. */
-import type { Look } from './contract.js'
+import type { Lasting, Look } from './contract.js'
 import { type Plan, planSheet } from './sheet.js'
 import { ShotError } from './shot-error.js'
 import type { Clip, Job, VideoFormat } from './types.js'
@@ -40,8 +40,8 @@ export interface ClipPlan {
 export const NO_END = 'A clip needs the second it goes to: --clip 0..3 (clip: {to: 3}).'
 const LESS = 'ask for fewer seconds, a lower fps, or smaller pictures (width, height)'
 
-/** A clip that knows its end. */
-export type Span = Clip & { to: number }
+/** A clip that knows its end and its frames. */
+export type Span = Clip & { to: number; fps: number }
 
 export function framesOf({ from, to, fps }: Span): number {
   const frames = Math.round((to - from) * fps)
@@ -54,14 +54,23 @@ export function framesOf({ from, to, fps }: Span): number {
 /** The second a frame shows. */
 export const secondOf = ({ from, fps }: { from: number; fps: number }, frame: number): number => from + frame / fps
 
-/** Until its end, and not beyond: `lasts` are the seconds of what is shown, when it has an end. */
-export function spanOf(clip: Clip, lasts: number | undefined): Span {
-  const { from, to = lasts } = clip
+/** What several looks have together, when they have an end: that of the last one. */
+export type End = Pick<Lasting, 'seconds' | 'fps' | 'goesOn'>
+
+export function endOf(lasting: Lasting[]): End | undefined {
+  const last = lasting.toSorted((a, b) => b.seconds - a.seconds)[0]
+  return last && { ...last, ...(lasting.some(({ goesOn }) => goesOn) && { goesOn: true }) }
+}
+
+/** Until its end, and not beyond, unless it goes on. */
+export function spanOf(clip: Clip, end?: End): Span {
+  const { from, to = end?.seconds } = clip
   if (to === undefined) throw new ShotError(NO_END)
-  if (lasts === undefined) return { ...clip, to }
-  if (from >= lasts)
-    throw new ShotError(`The film is over at ${lasts.toFixed(2)} s: begin before that, not at ${from}.`)
-  return { ...clip, to: Math.min(to, lasts) }
+  const span = { ...clip, to, fps: clip.fps ?? end?.fps ?? FPS }
+  if (!end || (end.goesOn && clip.to !== undefined)) return span
+  if (from >= end.seconds)
+    throw new ShotError(`It is over at ${end.seconds.toFixed(2)} s: begin before that, not at ${from}.`)
+  return { ...span, to: Math.min(to, end.seconds) }
 }
 
 /**
@@ -126,7 +135,7 @@ function shownOf({ from, fps }: Span, frames: number, moments: number[]): number
 }
 
 /** Four in a line, or two that are wide. */
-function stillsOf({ width, height }: Plan, clip: Clip, shown: number[]): ClipPlan['stills'] {
+function stillsOf({ width, height }: Plan, clip: Span, shown: number[]): ClipPlan['stills'] {
   const count = shown.length
   const columns = Math.min(count, width > height * 2 ? 2 : 4)
   const lines = Math.ceil(count / columns)

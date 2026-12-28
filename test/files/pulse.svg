@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 80" aria-label="A dot on its way">
+  <style>
+    @keyframes grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+    @keyframes blink { 0%, 100% { opacity: 0.2 } 50% { opacity: 1 } }
+    .bar { fill: seagreen; animation: grow 1s linear 0.5s 1 both }
+    .Bar { fill: gold }
+    #lamp { fill: crimson; animation: blink 2s linear infinite }
+  </style>
+  <rect width="160" height="80" fill="#eee" />
+  <rect class="bar" x="0" y="60" width="160" height="10" />
+  <rect class="Bar" x="0" y="72" width="160" height="4" />
+  <defs><circle id="lamp" cx="20" cy="20" r="10" /></defs>
+  <use href="#lamp" />
+  <use href="#lamp" x="120" />
+  <text x="50" y="25" font-size="12">Dot &amp; bar</text>
+  <circle r="5" fill="navy"><animateMotion dur="1.5s" repeatCount="indefinite" path="M10,45 H150" /></circle>
+</svg>

@@ -19,6 +19,7 @@ export interface Summary {
   moves: boolean
   /** It knows how long a look goes on. */
   lasts: boolean
+  size?: { width: number; height: number }
   renderer: string | null
   says: string[]
   warnings: string[]
@@ -104,6 +105,7 @@ export class Scene {
     private readonly chatty: boolean,
   ) {
     this.#crash.catch(() => {})
+    files.photograph = (from, size) => (from === page.mainFrame() ? this.#shown(size) : undefined)
     page.on('crash', () => this.#crashed(new PageError('The page crashed: most likely it needs too much memory.')))
     page.on('close', () => this.#crashed(new PageError('The page was closed: it took too long, or its browser ended.')))
     page.on('pageerror', (error) => this.#note(`error: ${error.stack?.split('\n').slice(0, 4).join('\n') ?? error}`))
@@ -247,6 +249,13 @@ export class Scene {
     )
     if ('failure' in answer) throw this.#wrong(answer)
     return answer
+  }
+
+  /** What the page shows, for a page that asks while it draws. A kept one may have been opened for another size. */
+  async #shown(size: { width: number; height: number }): Promise<Buffer> {
+    const now = this.page.viewportSize()
+    if (now?.width !== size.width || now.height !== size.height) await this.page.setViewportSize(size)
+    return this.page.screenshot({ type: 'png', timeout: 0 })
   }
 
   async #photograph(): Promise<Sheet> {

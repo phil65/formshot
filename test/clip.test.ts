@@ -153,12 +153,15 @@ test('what is wrong with a clip is said before anything is drawn', () => {
 test('the words of a clip, and the name that says its format', () => {
   const clip = (...words: string[]) => readWords(['{}', ...words]).request.clip
   expect(clip('--clip', '1..3', '--fps', '12', '-o', 'a.webm')).toEqual({ from: 1, to: 3, fps: 12, format: 'webm' })
-  expect(clip('--clip', '3')).toEqual({ from: 0, to: 3, fps: 24 })
+  expect(clip('--clip', '3')).toEqual({ from: 0, to: 3 })
   const across = (...words: string[]) => readWords(['a.yaml', 'b.yaml', '--clip', '3', ...words]).request.across
   expect([across(), across('--across'), across('--no-across')]).toEqual([undefined, true, false])
   expect(() => clip('--clip', '0..3', '-o', 'a.png')).toThrow('.mp4 (H.264) or .webm (VP9)')
-  expect(() => clip('-o', 'a.mp4')).toThrow('--clip 0..3')
-  expect(() => clip('--fps', '12')).toThrow('--clip 0..3 --fps 12')
+  for (const words of [
+    ['-o', 'a.mp4'],
+    ['--fps', '12'],
+  ])
+    expect(() => readRequest(readWords(['{body: {build: man}}', ...words]).request)).toThrow('--clip 0..3')
 })
 
 test('several people are beside each other, and few of many frames are stills', () => {

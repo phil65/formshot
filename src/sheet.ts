@@ -38,6 +38,22 @@ const WIDE = 2100
 /** What a canvas holds in all browsers. */
 const LONGEST = 16_384
 const LARGEST = 100_000_000
+/** Of one picture, in pixels: the least and the most. */
+export const SIDE: [number, number] = [16, 8192]
+
+type Size = { width: number; height: number }
+
+/** `own` as far as nobody asked for something else, in its proportions and not beyond what a side may have. */
+export function fitted({ width, height, free = [] }: Size & { free?: (keyof Size)[] }, own: Size | undefined): Size {
+  if (!own || !free.length) return { width, height }
+  const [least, most] = SIDE
+  const scale = free.length > 1 ? 1 : free[0] === 'width' ? height / own.height : width / own.width
+  const [short, long] = [Math.min(own.width, own.height), Math.max(own.width, own.height)]
+  const fits = Math.min(most / long, Math.max(least / short, scale))
+  const side = (of: number) => Math.min(most, Math.max(least, Math.round(of * fits)))
+  const size = { width: side(own.width), height: side(own.height) }
+  return free.length > 1 ? size : free[0] === 'width' ? { ...size, height } : { ...size, width }
+}
 
 /** A value as a label has it: `sit`, `at 0.5`, `{to: [0,0,2]}`. */
 function said(key: string, value: unknown): string {

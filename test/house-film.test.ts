@@ -70,7 +70,7 @@ test('a film: all of it, its stills, and the same from a kept scene and in anoth
 test('a span of it, and single seconds as pictures', async () => {
   const part = await draw({ what: house(), film: tour, clip: { ...small.clip, from: 0.5, to: 900 } })
   expect(part.facts.clip).toMatchObject({ from: 0.5, to: 1, frames: 3 })
-  expect(part.facts.notes.join()).toContain('The film is over at 1.00 s')
+  expect(part.facts.notes.join()).toContain('It is over at 1.00 s')
   await expect(draw({ what: house(), film: tour, clip: { from: 2 } })).rejects.toThrow('over at 1.00 s')
   const { facts, video } = await draw({ what: house(), film: tour, rows: [{ at: 0.2 }, { at: 0.8 }] })
   expect(video).toBeUndefined()
@@ -124,7 +124,7 @@ writeFileSync(join(folder, 'films/tour.film.yaml'), filmFile('../garden.house.js
 test('a film file says which house it shows and how large it is, and names no house outside its folder', () => {
   const read = (request: Request) => readRequest(request, folder)
   const alone = read({ what: 'tour.film.yaml' })
-  expect(alone).toMatchObject({ kind: 'house', name: 'garden', width: 320, height: 180, clip: { from: 0, fps: 24 } })
+  expect(alone).toMatchObject({ kind: 'house', name: 'garden', width: 320, height: 180, clip: { from: 0 } })
   expect(alone.views).toEqual([{ film: { shots: [[{ focus: 'house' }]] }, label: 'film' }])
   expect(read({ what: 'garden.house.json', film: 'tour.film.yaml' })).toEqual(alone)
   expect(read({ what: 'tour.film.yaml', width: 640 }).width).toBe(640)
@@ -151,7 +151,8 @@ test('the words of a film', () => {
 
 test('its stills are the seconds that are worth it, sixteen at most', () => {
   const job = readRequest({ what: house(), film: [{ focus: 'house' }] })
-  const stills = (moments: number[]) => planClip(job, spanOf({ from: 0, fps: 10 }, 30), [{}], moments).stills
+  const stills = (moments: number[]) =>
+    planClip(job, spanOf({ from: 0, fps: 10 }, { seconds: 30 }), [{}], moments).stills
   expect(stills([1, 4, 4.01, 40]).cells.map(({ frame }) => frame)).toEqual([10, 14, 18, 22, 25, 29, 33, 40])
   const many = stills(Array.from({ length: 29 }, (_, i) => i))
   expect([many.cells.length, many.cells.at(-1)!.frame]).toEqual([16, 280])

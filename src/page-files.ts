@@ -5,7 +5,7 @@
 import { realpathSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import type { BrowserContext, Route } from 'playwright-core'
+import type { BrowserContext, Frame, Route } from 'playwright-core'
 import { type Bundle, FILM, filmScript } from './bundle.js'
 import { isIn } from './root-of.js'
 import { messageOf } from './shot-error.js'
@@ -15,10 +15,25 @@ import { stampOf } from './stamp.js'
 export const ORIGIN = 'http://localhost'
 /** Asks for a file by the name the input has for it: `/-/file?name=../logo.svg`. */
 export const FILE = '/-/file'
+/** Asks for a picture of what the page shows: `/-/photograph?width=800&height=600`. */
+export const PHOTOGRAPH = '/-/photograph'
+/**
+ * An empty page to put somebody's markup into: the names of files in it are relative to the folder, `../logo.svg` too, which
+ * from the page's own address would lose its dots.
+ */
+export const EMPTY = `/-/${'-up-/'.repeat(8)}`
 const LARGEST = 100_000_000
 
 const html = (start: string) =>
   `<!doctype html><meta charset="utf-8"><style>html,body{margin:0}</style><body><script type="module" src="${start}"></script>`
+
+const EMPTY_PAGE = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src 'none'">`
+
+/** The name as it was written in the empty page, or in any other. */
+function nameIn(path: string): string {
+  const [, ups, rest] = /^\/-\/((?:-up-\/)+)(.*)$/s.exec(path) ?? []
+  return ups === undefined ? path.slice(1) : '../'.repeat((EMPTY.length - 3 - ups.length) / 5) + rest
+}
 
 /** What the job says about files, as far as a page has to do with it. */
 export interface Place {
@@ -33,6 +48,8 @@ export class PageFiles {
   readonly read = new Map<string, string>()
   /** What it was not let to, with what to do about it. */
   readonly refused = new Set<string>()
+  /** The page as it looks now, as a PNG; undefined for a frame in it, which has no business with that. */
+  photograph: (from: Frame, size: { width: number; height: number }) => Promise<Buffer> | undefined = () => undefined
 
   constructor(
     private readonly bundle: Bundle,
@@ -61,14 +78,20 @@ export class PageFiles {
       return route.abort('blockedbyclient')
     }
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html(this.bundle.start) })
+    if (url.pathname === EMPTY) return route.fulfill({ contentType: 'text/html', body: EMPTY_PAGE })
     const own = this.bundle.files.get(url.pathname)
     if (own) return route.fulfill({ contentType: own.type, body: Buffer.from(own.body) })
     if (url.pathname === FILM)
       return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(await filmScript()) })
+    if (url.pathname === PHOTOGRAPH) {
+      const [width, height] = ['width', 'height'].map((side) => Number(url.searchParams.get(side)))
+      const png = await this.photograph(route.request().frame(), { width: width!, height: height! })
+      return route.fulfill(png ? { contentType: 'image/png', body: png } : { status: 403, body: '' })
+    }
     if (url.pathname === FILE) return this.#file(route, url.searchParams.get('name') ?? '', true)
     let name: string
     try {
-      name = decodeURIComponent(url.pathname.slice(1))
+      name = decodeURIComponent(nameIn(url.pathname))
     } catch {
       return route.fulfill({ status: 400, body: `${url.pathname} is no address: write % as %25` })
     }

@@ -36,6 +36,11 @@ async function file(name: string): Promise<Uint8Array | null> {
   return new Uint8Array(await answer.arrayBuffer())
 }
 
+async function photograph({ width, height }: { width: number; height: number }): Promise<ImageBitmap> {
+  const answer = await fetch(`/-/photograph?width=${width}&height=${height}`)
+  return createImageBitmap(await answer.blob())
+}
+
 /** What draws here, as WebGL names it. */
 function rendererName(): string | null {
   const gl = document.createElement('canvas').getContext('webgl2')
@@ -210,10 +215,10 @@ export function begin(load: () => Promise<unknown>): void {
     async build(input, options) {
       try {
         const { build } = await entry
-        if (typeof build === 'function') built = await build(input, { options, file })
+        if (typeof build === 'function') built = await build(input, { options, file, photograph })
         else await drawn()
-        const { says = [], warnings = [], rows = [{}], moves = false, lasts } = built ?? {}
-        const knows = { looks: built !== undefined, moves, lasts: lasts !== undefined }
+        const { says = [], warnings = [], rows = [{}], moves = false, lasts, size } = built ?? {}
+        const knows = { looks: built !== undefined, moves, lasts: lasts !== undefined, ...(size && { size }) }
         const summary: Summary = { ...knows, renderer: rendererName(), says, warnings, rows }
         return summary
       } catch (error) {
