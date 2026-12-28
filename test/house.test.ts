@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { packHouse } from 'formhouse'
 import { Studio } from '../src/index.js'
 import { house, sizeOf, studioOf } from './studio.js'
 
@@ -62,4 +63,31 @@ test('reads the files it names, and builds again when one has changed', async ()
   expect(there.facts.kept).toBe(false)
   expect(there.facts.warnings.join()).not.toContain('logo.svg')
   expect((await draw({ what: file })).facts.kept).toBe(true)
+})
+
+test('a file outside its folder is named, and drawn with a root that has both', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'formshot-'))
+  mkdirSync(join(root, 'houses'))
+  writeFileSync(join(root, 'logo.svg'), '<svg viewBox="0 0 1 1"><rect width="1" height="1" fill="red"/></svg>')
+  const given = house()
+  given.materials = { logo: { image: '../logo.svg', size: [1, 1] } }
+  given.objects[0]!.surface = 'logo'
+  const what = join(root, 'houses/garden.house.json')
+  writeFileSync(what, JSON.stringify(given))
+  await expect(draw({ what })).rejects.toThrow(/"\.\.\/logo\.svg" is outside .*--root FOLDER/)
+  expect((await draw({ what, root })).facts.warnings.join()).not.toContain('logo.svg')
+})
+
+test('a packed house has its pictures in it', async () => {
+  const given = house()
+  // One red pixel.
+  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg=='
+  const image = `data:image/png;base64,${pixel}`
+  given.materials = { logo: { image, size: [1, 1] } }
+  given.objects[0]!.surface = 'logo'
+  const what = join(mkdtempSync(join(tmpdir(), 'formshot-')), 'garden.haus')
+  writeFileSync(what, packHouse({ name: 'Garden', house: given, original: given }))
+  const { facts } = await draw({ what })
+  expect(facts.scene).toContain('things: table, chair, tree')
+  expect(facts.warnings.join()).not.toContain('missing')
 })

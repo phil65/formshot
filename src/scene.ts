@@ -6,7 +6,7 @@ import type { Look } from './contract.js'
 import { ORIGIN, PageFiles } from './page-files.js'
 import type { Plan } from './sheet.js'
 import { messageOf, ShotError } from './shot-error.js'
-import { within } from './queue.js'
+import { deadline, until } from './queue.js'
 import { unchanged } from './stamp.js'
 import type { Job, PictureFacts } from './types.js'
 
@@ -39,6 +39,11 @@ export class PageError extends ShotError {
   override name = 'PageError'
 }
 
+/** The page, or its browser, was ended because of another job: this one can be drawn anew. */
+export class Gone extends PageError {
+  override name = 'Gone'
+}
+
 const MOST_LINES = 40
 
 /** Chance as it falls every time: the same input gives the same picture. */
@@ -56,7 +61,13 @@ const SAME_CHANCE = `{
 
 /** Closes a page; when it doesn't let go, with its whole browser. */
 async function end({ browser }: Opened, context: BrowserContext): Promise<void> {
-  await within(3000, context.close()).catch(() => browser.close().catch(() => {}))
+  const { signal, clear } = deadline(3000)
+  await until(signal, context.close())
+    .catch(async () => {
+      if (signal.aborted) await browser.close()
+    })
+    .catch(() => {})
+  clear()
 }
 
 export class Scene {
@@ -67,6 +78,7 @@ export class Scene {
   #crashed: (error: Error) => void = () => {}
   #crash = new Promise<never>((_, reject) => (this.#crashed = reject))
   #turn: Promise<unknown> = Promise.resolve()
+  #ended = false
 
   private constructor(
     readonly opened: Opened,
@@ -86,27 +98,26 @@ export class Scene {
     })
   }
 
-  /** Opens the page and builds the input in it. `job.signal` closes it when it takes too long. */
+  /** Opens the page and builds the input in it. When `signal` goes off it is closed again before this fails. */
   static async open(opened: Opened, bundle: Bundle, job: Job, signal: AbortSignal): Promise<Scene> {
+    signal.throwIfAborted()
     const viewport = { width: job.width, height: job.height }
     const context = await opened.browser.newContext({ viewport }).catch((error: unknown) => {
       throw new PageError(messageOf(error).split('\n')[0]!)
     })
-    const stop = () => void end(opened, context)
-    signal.addEventListener('abort', stop)
-    try {
-      signal.throwIfAborted()
-      const files = new PageFiles(bundle, job.folder)
+    const files = new PageFiles(bundle, job)
+    const opening = async () => {
       await context.addInitScript(SAME_CHANCE)
       await files.serve(context)
       const scene = new Scene(opened, context, await context.newPage(), files, !job.own)
       await scene.#build(job)
       return scene
+    }
+    try {
+      return await until(signal, opening())
     } catch (error) {
-      stop()
+      await end(opened, context)
       throw error
-    } finally {
-      signal.removeEventListener('abort', stop)
     }
   }
 
@@ -130,17 +141,33 @@ export class Scene {
   }
 
   get console(): string[] {
-    const refused = [...this.files.refused].map(
-      (url) => `refused: ${url} (a page has no network here: put the file beside it and load it by its name)`,
-    )
+    const refused = [...this.files.refused].map((line) => `refused: ${line}`)
     return [...this.#lines, ...refused]
   }
 
-  /** One after the other: a page has one canvas. */
-  async take(plan: Plan): Promise<Sheet> {
-    const turn = this.#turn.then(() => (this.summary.looks ? this.#look(plan) : this.#photograph()))
+  /**
+   * One after the other: a page has one canvas. Whoever gives up while it is the turn of others (`signal`) just leaves. In
+   * its own turn only its time ends it (`late`), and the page with it: nothing else stops code that runs there.
+   */
+  async take(plan: Plan, signal: AbortSignal, late: AbortSignal): Promise<Sheet> {
+    let begun = false
+    const turn = this.#turn.then(async () => {
+      signal.throwIfAborted()
+      if (this.#ended) throw new Gone('The page was closed because of another job.')
+      begun = true
+      try {
+        return await until(late, this.summary.looks ? this.#look(plan) : this.#photograph())
+      } catch (error) {
+        if (late.aborted || error instanceof PageError) await this.kill()
+        throw error
+      }
+    })
     this.#turn = turn.catch(() => {})
-    return turn
+    // Its own turn is seen through to its end, also when nobody wants the picture any more: the next one needs the page.
+    return until(signal, turn).catch((error: unknown) => {
+      if (begun) return turn
+      throw error
+    })
   }
 
   async #look(plan: Plan): Promise<Sheet> {
@@ -158,14 +185,13 @@ export class Scene {
     return { png: png.toString('base64'), pictures: [{ seconds, says: [], missing: [] }] }
   }
 
-  /** When it is nobody's turn any more. */
-  async close(): Promise<void> {
-    await this.#turn
-    await this.kill()
+  get ended(): boolean {
+    return this.#ended
   }
 
   /** At once, whatever it is doing. */
   kill(): Promise<void> {
+    this.#ended = true
     return end(this.opened, this.context)
   }
 

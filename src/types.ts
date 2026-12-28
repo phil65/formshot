@@ -24,6 +24,8 @@ export interface Request {
   wrap?: number
   /** A folder whose formhouse, formfolk and three are taken: a project, or a checkout of one of them. */
   lib?: string
+  /** The folder a page may read files from, when the input's own (the working folder for a text) is too narrow. */
+  root?: string
   /** Without the graphics card: slower, and the same picture on every run. */
   software?: boolean
   /** Seconds one job may take. Default 60. */
@@ -40,8 +42,9 @@ export interface Job {
   /** For messages and the name of the picture. */
   name: string
   input: unknown
-  /** What the names of files in the input are relative to. */
+  /** What the names of files in the input are relative to, and the folder nothing is read outside of; real paths. */
   folder: string
+  root: string
   options: Record<string, unknown>
   views: Look[]
   rows: Look[]

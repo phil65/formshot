@@ -33,7 +33,7 @@ function listed(ids: string[]): string {
     : ids.join(', ')
 }
 
-/** Written as itself, or packed as one file (`.haus`) that has a house in it. */
+/** Written as itself, or packed as one file (`.haus`): a house with all its pictures and pieces in it. */
 function houseIn(input: unknown): unknown {
   const packed = typeof input === 'object' && input !== null && 'house' in input && !('floors' in input)
   return packed ? unpackHouse(JSON.stringify(input)).house : input
@@ -52,6 +52,9 @@ export const build: Build = async (input, host) => {
   refuse(checkHouse(given, { placement: false }))
   const written = given as Parameters<typeof fillProps>[0]
   const files = await readFiles(written, (name): Promise<FileContent> => host.file(name))
+  // The others that are missing show as a framed cross; these the caller can have with one word.
+  const outside = Object.values(files).filter((one) => one instanceof Error && one.name === 'Refused') as Error[]
+  if (outside.length) throw new Error(`The house is not drawn: ${outside.map(({ message }) => message).join('; ')}`)
   const { house, of } = await fillProps(written, files)
   const problems = checkHouse(written, { files, props: of })
   refuse(problems)

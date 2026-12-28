@@ -4,6 +4,7 @@ import { basename, dirname, resolve } from 'node:path'
 import { parse } from 'yaml'
 import type { Look } from './contract.js'
 import { type Kind, kindNamed, KINDS } from './kinds.js'
+import { placeOf } from './root-of.js'
 import { messageOf, ShotError } from './shot-error.js'
 import type { Job, Request } from './types.js'
 
@@ -100,7 +101,15 @@ function numberIn(value: unknown, field: string, usual: number, [least, most]: [
 
 const FIELDS: Record<keyof Request, 'any' | 'string' | 'boolean' | 'record'> = {
   ...{ what: 'any', kind: 'string', views: 'any', rows: 'any', options: 'record', width: 'any', height: 'any' },
-  ...{ background: 'string', labels: 'boolean', across: 'boolean', wrap: 'any', lib: 'string', software: 'boolean' },
+  ...{
+    background: 'string',
+    labels: 'boolean',
+    across: 'boolean',
+    wrap: 'any',
+    lib: 'string',
+    root: 'string',
+    software: 'boolean',
+  },
   timeout: 'any',
 }
 
@@ -143,7 +152,10 @@ export function readRequest(request: Request, cwd = process.cwd()): Job {
     own: kindNamed(kind.name) !== undefined && kind.entry !== undefined,
     name: nameOf(given, kind),
     input: kind.several && given.length > 1 ? given.map(({ data }) => data) : (first.data ?? null),
-    folder: first.path ? dirname(first.path) : resolve(cwd),
+    ...placeOf(
+      first.path ? dirname(first.path) : cwd,
+      request.root === undefined ? undefined : resolve(cwd, request.root),
+    ),
     options: request.options ?? {},
     views: lookList(request.views, 'views') ?? [{}],
     rows: lookList(request.rows, 'rows') ?? [{}],

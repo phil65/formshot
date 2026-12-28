@@ -11,7 +11,8 @@ export interface Host {
   options: Record<string, unknown>
   /**
    * What is in a file the input names, relative to the folder the input is from; null when there is none. When a file that
-   * was read changes, the scene is built again.
+   * was read changes, the scene is built again. One outside the root of the job is refused: it throws an error with the name
+   * `Refused`, whose message tells the caller how to allow it.
    */
   file(name: string): Promise<Uint8Array | null>
 }

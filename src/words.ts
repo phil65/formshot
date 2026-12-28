@@ -17,6 +17,7 @@ const OPTIONS = {
   size: WORD,
   kind: WORD,
   lib: WORD,
+  root: WORD,
   software: YES,
   daemon: YES,
   background: WORD,
@@ -126,6 +127,7 @@ export function readWords(args: string[]): Command {
     ...((across ?? moving) && { across: true }),
     ...(wrap !== undefined ? { wrap: number(wrap, 'wrap') } : moving && { wrap: at.length }),
     ...(values.lib !== undefined && { lib: values.lib }),
+    ...(values.root !== undefined && { root: values.root }),
     ...(values.software && { software: true }),
     ...(timeout !== undefined && { timeout: number(timeout, 'timeout') }),
   }

@@ -1,9 +1,9 @@
 /** Draws jobs: opens the browsers, and keeps the scenes for the next look at them. */
 import { type Opened, openBrowser } from './browser.js'
 import { type Bundle, Bundles } from './bundle.js'
-import { Late, Queue, within } from './queue.js'
+import { deadline, Late, Queue, until } from './queue.js'
 import { rowsOf, planSheet } from './sheet.js'
-import { PageError, Scene } from './scene.js'
+import { Gone, PageError, Scene } from './scene.js'
 import { ShotError } from './shot-error.js'
 import type { Facts, Job, Shot } from './types.js'
 
@@ -14,8 +14,28 @@ export interface StudioOptions {
   jobs?: number
 }
 
-/** With it all its pages: no fault of the job. */
-class BrowserGone extends PageError {}
+/** Nobody's mistake: whoever asked can ask another studio. */
+export class StudioClosed extends Error {
+  override name = 'StudioClosed'
+  constructor() {
+    super('This studio is closed: make a new one.')
+  }
+}
+
+/** A scene and who uses it. It is closed when it isn't kept any more and nobody uses it. */
+interface Entry {
+  key: string
+  opened: Opened
+  opening: Promise<Scene>
+  scene?: Scene
+  users: number
+  kept: boolean
+  /** Ends the building when nobody waits for it any more. */
+  stop: AbortController
+}
+
+/** When all the jobs with it are pushed out again and again there is something else wrong. */
+const TRIES = 3
 
 const seconds = (since: number) => (performance.now() - since) / 1000
 const rounded = (value: number) => Math.round(value * 1000) / 1000
@@ -26,9 +46,9 @@ export class Studio {
   #bundles = new Bundles()
   /** On the card, and in software. */
   #browsers = new Map<boolean, Promise<Opened>>()
-  /** The one used last is the last. */
-  #scenes = new Map<string, Promise<Scene>>()
-  #closed = false
+  /** The one used last is the last. Only what is in here at once, without waiting, keeps two jobs from building the same. */
+  #scenes = new Map<string, Entry>()
+  #closing = new AbortController()
 
   constructor({ scenes = 8, jobs = 3 }: StudioOptions = {}) {
     this.#most = scenes
@@ -40,62 +60,62 @@ export class Studio {
     return { jobs: this.#queue.length, scenes: this.#scenes.size, browsers: this.#browsers.size }
   }
 
-  /** `signal`: whoever asked is gone; a job that waits is not begun then. */
-  shoot(job: Job, signal?: AbortSignal): Promise<Shot> {
+  /** `signal`: whoever asked is gone. The job ends where it waits; a picture that is being drawn is finished first. */
+  async shoot(job: Job, signal?: AbortSignal): Promise<Shot> {
+    const wanted = AbortSignal.any([this.#closing.signal, ...(signal ? [signal] : [])])
     return this.#queue.run(async () => {
-      if (this.#closed) throw new Error('This studio is closed: make a new one.')
+      const { signal: late, clear } = deadline(job.timeout * 1000)
       try {
-        return await this.#draw(job)
-      } catch (error) {
-        // The browser died, most likely of another job: once more in a new one.
-        if (!(error instanceof BrowserGone) || this.#closed) throw error
-        return this.#draw(job)
+        for (let tries = 1; ; tries++) {
+          try {
+            return await this.#draw(job, AbortSignal.any([wanted, late]), late)
+          } catch (error) {
+            if (!(error instanceof Gone) || tries === TRIES) throw error
+          }
+        }
+      } finally {
+        clear()
       }
-    }, signal)
+    }, wanted)
   }
 
   async close(): Promise<void> {
-    this.#closed = true
+    if (!this.#closing.signal.aborted) this.#closing.abort(new StudioClosed())
     const browsers = [...this.#browsers.values()]
     this.#browsers.clear()
     this.#scenes.clear()
     await Promise.all(browsers.map((one) => one.then(({ browser }) => browser.close()).catch(() => {})))
   }
 
-  async #draw(job: Job): Promise<Shot> {
+  async #draw(job: Job, signal: AbortSignal, late: AbortSignal): Promise<Shot> {
     const began = performance.now()
-    const late = new AbortController()
-    let scene: Scene | undefined
+    const times: Facts['seconds'] = { pictures: 0, total: 0 }
+    let entry: Entry | undefined
     let opened: Opened | undefined
-    const work = async (): Promise<Shot> => {
-      const times: Facts['seconds'] = { pictures: 0, total: 0 }
-      const [bundle, browser] = await Promise.all([
-        this.#bundle(job, (time) => (times.bundle = time)),
-        this.#open(job.software, (time) => (times.browser = time)),
-      ])
+    try {
+      const [bundle, browser] = await until(
+        signal,
+        Promise.all([
+          this.#bundle(job, (time) => (times.bundle = time)),
+          this.#open(job.software, (time) => (times.browser = time)),
+        ]),
+      )
       opened = browser
-      const found = await this.#scene(job, bundle, browser, late.signal)
-      scene = found.scene
+      const found = this.#enter(job, bundle, browser)
+      entry = found.entry
+      const scene = await until(signal, entry.opening)
       if (!found.kept) times.build = scene.seconds
       const { summary } = scene
-      if (!summary.looks && (job.views.length > 1 || job.rows.length > 1 || Object.keys(job.views[0]!).length)) {
-        throw new ShotError(
-          `${job.name} has one picture and no views: it only sets \`window.ready = true\`. For several views it has to \`export const build\` (docs/design.md, "The page contract").`,
-        )
-      }
+      if (!summary.looks) refuseViews(job)
       const plan = planSheet({ ...job, rows: rowsOf(summary.rows, job.rows) })
       const started = performance.now()
-      const { png, pictures } = await scene.take(plan)
+      const { png, pictures } = await scene.take(plan, signal, late)
       times.pictures = seconds(started)
       times.total = seconds(began)
       const facts: Facts = {
         ...{ kind: job.kind, name: job.name, width: plan.width, height: plan.height },
-        ...{
-          renderer: summary.renderer ?? browser.renderer,
-          browser: browser.name,
-          libs: bundle.libs,
-          kept: found.kept,
-        },
+        renderer: summary.renderer ?? browser.renderer,
+        ...{ browser: browser.name, libs: bundle.libs, kept: found.kept },
         seconds: Object.fromEntries(
           Object.entries(times).map(([key, time]) => [key, rounded(time)]),
         ) as Facts['seconds'],
@@ -107,20 +127,17 @@ export class Studio {
         ...{ console: scene.console, notes: browser.notes },
       }
       return { png: Buffer.from(png, 'base64'), facts }
-    }
-    try {
-      return await within(job.timeout * 1000, work())
     } catch (error) {
-      if (error instanceof Late) {
-        late.abort(new PageError('It took too long.'))
-        if (scene) await this.#drop(scene)
-        throw new ShotError(tooLong(job, scene))
+      if (this.#closing.signal.aborted) throw this.#closing.signal.reason
+      if (error instanceof Late) throw new ShotError(tooLong(job, entry?.scene))
+      if (error instanceof PageError && opened) {
+        // The page hears of it a little earlier than the browser's end is known.
+        await Bun.sleep(100)
+        if (!opened.browser.isConnected()) throw new Gone('The browser ended while it was drawing.')
       }
-      if (!(error instanceof PageError)) throw error
-      if (scene) await this.#drop(scene)
-      // The page hears of it a little earlier than the browser's end is known.
-      await Bun.sleep(100)
-      throw opened && !opened.browser.isConnected() ? new BrowserGone('The browser ended while it was drawing.') : error
+      throw error
+    } finally {
+      if (entry) await this.#leave(entry)
     }
   }
 
@@ -140,67 +157,85 @@ export class Studio {
     const forget = () => this.#browsers.get(software) === opening && this.#browsers.delete(software)
     opening.catch(forget)
     const opened = await opening
-    if (this.#closed) await opened.browser.close()
+    if (this.#closing.signal.aborted) {
+      await opened.browser.close()
+      throw this.#closing.signal.reason
+    }
     opened.browser.on('disconnected', () => {
       forget()
-      void this.#forgetScenes((scene) => scene.opened === opened)
+      for (const entry of this.#scenes.values()) if (entry.opened === opened) this.#forget(entry)
     })
     took(seconds(began))
     return opened
   }
 
-  async #scene(
-    job: Job,
-    bundle: Bundle,
-    opened: Opened,
-    signal: AbortSignal,
-  ): Promise<{ scene: Scene; kept: boolean }> {
+  /** The scene of this input, built or being built, with this job as one of its users until it leaves. */
+  #enter(job: Job, bundle: Bundle, opened: Opened): { entry: Entry; kept: boolean } {
     const key = keyOf(job, bundle)
-    const kept = await this.#scenes.get(key)?.catch(() => undefined)
-    if (kept && kept.opened === opened) {
-      // A file it was built with has changed.
-      if (kept.fresh) {
-        const promise = this.#scenes.get(key)
-        if (promise) {
-          this.#scenes.delete(key)
-          this.#scenes.set(key, promise)
-          return { scene: kept, kept: true }
-        }
+    const kept = this.#scenes.get(key)
+    if (kept) {
+      this.#scenes.delete(key)
+      // Not when a file it was built with has changed.
+      if (kept.opened === opened && !kept.scene?.ended && kept.scene?.fresh !== false) {
+        this.#scenes.set(key, kept)
+        kept.users++
+        return { entry: kept, kept: true }
       }
-      void kept.close()
+      this.#forget(kept)
     }
-    const opening = Scene.open(opened, bundle, job, signal)
-    this.#scenes.delete(key)
-    this.#scenes.set(key, opening)
-    opening.catch(() => this.#scenes.get(key) === opening && this.#scenes.delete(key))
-    for (const [old, scene] of this.#scenes) {
+    const stop = new AbortController()
+    const opening = Scene.open(opened, bundle, job, stop.signal)
+    const entry: Entry = { key, opened, opening, users: 1, kept: true, stop }
+    this.#scenes.set(key, entry)
+    opening.then(
+      (scene) => (entry.scene = scene),
+      () => this.#forget(entry),
+    )
+    for (const old of this.#scenes.values()) {
       if (this.#scenes.size <= this.#most) break
-      this.#scenes.delete(old)
-      void scene.then((one) => one.close()).catch(() => {})
+      this.#forget(old)
     }
-    return { scene: await opening, kept: false }
+    return { entry, kept: false }
   }
 
-  async #forgetScenes(which: (scene: Scene) => boolean): Promise<void> {
-    for (const [key, opening] of [...this.#scenes]) {
-      const scene = await opening.catch(() => undefined)
-      if ((!scene || which(scene)) && this.#scenes.get(key) === opening) this.#scenes.delete(key)
-    }
+  /** Whoever is the last one of a scene that isn't kept closes it. */
+  async #leave(entry: Entry): Promise<void> {
+    entry.users--
+    if (entry.users) return
+    // One that isn't ready may never be: an endless loop is ended here.
+    if (!entry.scene || entry.scene.ended) this.#forget(entry)
+    await this.#endUnused(entry)
   }
 
-  /** Ends a page that is broken or hangs. */
-  async #drop(scene: Scene): Promise<void> {
-    await this.#forgetScenes((one) => one === scene)
-    await scene.kill()
+  /** The next job with this input builds it anew. */
+  #forget(entry: Entry): void {
+    if (this.#scenes.get(entry.key) === entry) this.#scenes.delete(entry.key)
+    entry.kept = false
+    void this.#endUnused(entry)
   }
+
+  async #endUnused(entry: Entry): Promise<void> {
+    if (entry.kept || entry.users) return
+    entry.stop.abort(new Gone('Nobody waits for it any more.'))
+    const scene = await entry.opening.catch(() => undefined)
+    if (scene && !scene.ended) await scene.kill()
+  }
+}
+
+/** A page that only draws itself can't be asked for anything. */
+function refuseViews({ name, views, rows }: Job): void {
+  if (views.length === 1 && rows.length === 1 && !Object.keys(views[0]!).length) return
+  throw new ShotError(
+    `${name} has one picture and no views: it only sets \`window.ready = true\`. For several views it has to \`export const build\` (docs/design.md, "The page contract").`,
+  )
 }
 
 /** Different inputs never share a page. The size counts where the page itself may ask for it. */
 function keyOf(job: Job, bundle: Bundle): string {
-  const { software, input, options, folder, own, width, height } = job
+  const { software, input, options, folder, root, own, width, height } = job
   const size = own ? null : [width, height]
   return new Bun.CryptoHasher('sha256')
-    .update(JSON.stringify([bundle.hash, software, folder, size, options, input ?? null]))
+    .update(JSON.stringify([bundle.hash, software, folder, root, size, options, input ?? null]))
     .digest('hex')
 }
 
@@ -214,11 +249,12 @@ function tooLong({ timeout, name }: Job, scene: Scene | undefined): string {
   )
 }
 
-/** One job in a browser of its own, which is closed again. For several, keep a `Studio`. */
-export async function shootAlone(job: Job): Promise<Shot> {
+/** One job in a browser of its own, which is closed again; at once when `signal` goes off. For several, keep a `Studio`. */
+export async function shootAlone(job: Job, signal: AbortSignal = new AbortController().signal): Promise<Shot> {
+  signal.throwIfAborted()
   const studio = new Studio({ scenes: 1 })
   try {
-    return await studio.shoot(job)
+    return await until(signal, studio.shoot(job))
   } finally {
     await studio.close()
   }

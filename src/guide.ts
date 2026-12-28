@@ -27,6 +27,7 @@ people (formfolk), or a file of code; as a file, or as the text itself in braces
   --size 800x600      of one picture
   --kind KIND         house, person, page, or the file of a page entry of your own
   --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout
+  --root FOLDER       files are read from the input's own folder only; this allows a wider one (for ../logo.svg)
   --software          without the graphics card: slower, the same picture on every run
   --no-daemon         draw in this process, in a browser for this picture only
   --background COLOR  behind people

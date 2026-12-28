@@ -2,7 +2,7 @@
 import { afterAll, setDefaultTimeout } from 'bun:test'
 import { EXAMPLES } from 'formfolk'
 import { exampleHouse } from 'formhouse/example'
-import { type Request, readRequest, type Shot, Studio } from '../src/index.js'
+import { type Request, readRequest, type Shot, Studio, type StudioOptions } from '../src/index.js'
 
 /** A browser without a card is slow, on a busy computer above all. It counts for one file only. */
 export const patient = () => setDefaultTimeout(180_000)
@@ -12,9 +12,9 @@ export const house = exampleHouse
 export const anna = EXAMPLES.find(({ name }) => name === 'anna')!.text
 
 /** For one file of tests: draws in a browser that is closed after it. */
-export function studioOf(): (request: Request, on?: Studio) => Promise<Shot> {
+export function studioOf(options?: StudioOptions): (request: Request, on?: Studio) => Promise<Shot> {
   patient()
-  const studio = new Studio()
+  const studio = new Studio(options)
   afterAll(() => studio.close())
   return (request, on = studio) => on.shoot(readRequest({ ...SMALL, ...request }))
 }

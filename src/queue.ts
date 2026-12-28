@@ -9,9 +9,10 @@ export class Queue {
     return this.#running + this.#waiting.length
   }
 
-  /** A job whose `signal` has gone off by its turn is not begun. */
+  /** A job whose `signal` goes off while it waits leaves the queue at once. */
   async run<T>(work: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-    if (this.#running >= this.most) await new Promise<void>((turn) => this.#waiting.push(turn))
+    signal?.throwIfAborted()
+    if (this.#running >= this.most) await this.#turn(signal)
     else this.#running++
     try {
       signal?.throwIfAborted()
@@ -23,23 +24,45 @@ export class Queue {
       else this.#running--
     }
   }
+
+  #turn(signal: AbortSignal | undefined): Promise<void> {
+    return new Promise((done, fail) => {
+      const leave = () => {
+        this.#waiting = this.#waiting.filter((one) => one !== turn)
+        fail(signal!.reason)
+      }
+      const turn = () => {
+        signal?.removeEventListener('abort', leave)
+        done()
+      }
+      this.#waiting.push(turn)
+      signal?.addEventListener('abort', leave, { once: true })
+    })
+  }
 }
 
+/** The time of a job, or of closing a page, is up. */
 export class Late extends Error {
   override name = 'Late'
 }
 
-/** The answer of `work`, or a `Late` after `ms`: a page with an endless loop never answers. */
-export async function within<T>(ms: number, work: Promise<T>): Promise<T> {
-  let timer: Timer | undefined
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Late()), ms)
-  })
-  // It may still fail later, when its page is closed.
+/** The answer of `work`, unless `signal` goes off before: then its reason, and whatever `work` still says is nobody's matter. */
+export async function until<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
   work.catch(() => {})
+  signal.throwIfAborted()
+  const { promise: gone, reject } = Promise.withResolvers<never>()
+  const leave = () => reject(signal.reason)
+  signal.addEventListener('abort', leave, { once: true })
   try {
-    return await Promise.race([work, late])
+    return await Promise.race([work, gone])
   } finally {
-    clearTimeout(timer)
+    signal.removeEventListener('abort', leave)
   }
+}
+
+/** A signal that goes off with a `Late` after so many milliseconds. `clear` when nobody waits for it any more. */
+export function deadline(ms: number): { signal: AbortSignal; clear: () => void } {
+  const late = new AbortController()
+  const timer = setTimeout(() => late.abort(new Late()), ms)
+  return { signal: late.signal, clear: () => clearTimeout(timer) }
 }

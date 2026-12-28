@@ -1,5 +1,5 @@
 /** A page entry with all it imports, as the files a browser loads. Kept until one of its sources changes. */
-import { basename, extname, join, resolve } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { Libs } from './libs.js'
 import { PAGES } from './root.js'
 import { messageOf, ShotError } from './shot-error.js'
@@ -24,7 +24,8 @@ const MOST = 16
 
 export async function bundle({ entry, own, lib }: Source): Promise<Bundle> {
   const libs = new Libs(lib, own)
-  const start = join(PAGES, `start-${basename(entry, extname(entry))}.ts`)
+  // Names of its own for everything: those of the caller may have letters that mean something in an address.
+  const start = join(PAGES, 'start.ts')
   // The entry comes second and on its own: what it throws at its beginning is then an answer, too.
   const text = `import { begin } from './runtime.ts'\nbegin(() => import(${JSON.stringify(entry)}))`
   const built = await Bun.build({
@@ -32,6 +33,7 @@ export async function bundle({ entry, own, lib }: Source): Promise<Bundle> {
     files: { [start]: text },
     target: 'browser',
     publicPath: ADDRESS,
+    naming: { entry: 'start.[ext]', chunk: '[hash].[ext]', asset: '[hash].[ext]' },
     loader: Object.fromEntries(ASSETS.map((ending) => [ending, 'file' as const])),
     metafile: true,
     throw: false,

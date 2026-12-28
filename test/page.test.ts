@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { house, sizeOf, studioOf } from './studio.js'
@@ -77,4 +77,32 @@ test('the libraries come from the folder that is named', async () => {
   expect(facts.console).toEqual(['log: fake'])
   expect(facts.libs.three).toContain('0.1.2 (')
   await expect(draw({ what: house(), lib: project })).rejects.toThrow('There is no formhouse in')
+})
+
+test('a page reads its own folder and nothing else, whatever the names look like', async () => {
+  const inner = join(folder, 'inner #1? ä%20')
+  mkdirSync(inner)
+  writeFileSync(join(folder, 'secret.txt'), 'secret')
+  writeFileSync(join(inner, 'a #?ü.txt'), 'mine')
+  symlinkSync(join(folder, 'secret.txt'), join(inner, 'link.txt'))
+  const what = join(inner, 'my scene #?%41é.ts')
+  const names = ['a #?ü.txt', '../secret.txt', join(folder, 'secret.txt'), 'link.txt']
+  writeFileSync(
+    what,
+    `const all = []
+    for (const name of ${JSON.stringify(names)}) {
+      const answer = await fetch('/-/file?name=' + encodeURIComponent(name))
+      all.push(answer.ok ? await answer.text() : answer.status)
+    }
+    all.push(await (await fetch(encodeURIComponent('a #?ü.txt'))).text())
+    for (const path of ['/..%2Fsecret.txt', '/%ZZ']) all.push((await fetch(path)).status)
+    console.log(all.join(' '))
+    window.ready = true`,
+  )
+  const { facts } = await draw({ what })
+  expect(facts.console).toContain('log: mine 403 403 403 mine 403 400')
+  const refused = facts.console.filter((line) => line.startsWith('refused: '))
+  expect(refused).toHaveLength(3)
+  expect(refused[0]).toContain('"../secret.txt" is outside')
+  expect((await draw({ what, root: folder })).facts.console).toContain('log: mine secret secret secret mine 200 400')
 })

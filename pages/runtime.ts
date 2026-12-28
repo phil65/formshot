@@ -19,9 +19,15 @@ function failure(error: unknown): Failure {
   }
 }
 
+/** A file outside the folder a page may read: `name` tells an entry that the caller has to hear of it. */
+class Refused extends Error {
+  override name = 'Refused'
+}
+
 async function file(name: string): Promise<Uint8Array | null> {
   const answer = await fetch(`/-/file?name=${encodeURIComponent(name)}`)
   if (answer.status === 204) return null
+  if (answer.status === 403) throw new Refused(await answer.text())
   if (!answer.ok) throw new Error(await answer.text())
   return new Uint8Array(await answer.arrayBuffer())
 }
