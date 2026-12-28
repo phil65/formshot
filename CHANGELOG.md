@@ -3,7 +3,8 @@
 ## [Unreleased]
 
 - `--no-words` (`words: false`): a film without what it says (`say`) written onto its pictures.
-- formfolk 0.3 comes with formshot: people walk, run and turn as it moves them now.
+- formfolk 0.4 comes with formshot: people run, start and stop with a shift of weight, roll their feet and stand on slopes
+  as it moves them now. A way takes about a second longer than with 0.2.
 - formhouse 0.13 comes with formshot: a house can name one of its 18 standard pieces (`from: sofa`) without a file.
 - Codex sees the MCP tool: a discovery (`server/discover`, MCP 2026-07-28) now says `resultType`, `ttlMs` and `cacheScope`,
   which Codex's client requires; without them it dropped the server without a word.
