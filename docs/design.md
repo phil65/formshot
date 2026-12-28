@@ -1,0 +1,94 @@
+# formshot: design
+
+What was decided, and why. Begun 2026-12-28.
+
+## Why
+
+An agent that works outside the owner's apps (a coding agent, a swarm in an eval) had no quick way to a picture of a house or a
+person: each would write a page with three.js, start a browser and take a screenshot. Three hosts did exactly that, each with
+its own flags. The gains here are:
+
+- no render code written by the agent;
+- the graphics card instead of software: formhouse measured 4.5 s for a first picture on SwiftShader and 0.7 s after, on a
+  Radeon 780M 0.6 s and 15 to 20 ms (its `docs/scenery.md`);
+- a process that stays warm and keeps a built scene for the next camera.
+
+## Layers
+
+`Studio` draws jobs. `shoot` is one job, the command and the MCP server are thin around `shoot`, and the daemon is a `Studio`
+behind a socket. So everything works without the daemon, only slower.
+
+**Who starts the daemon**: every client, when none answers. The brief for the command said both "uses the daemon when one
+answers" and "the client starts it when none answers"; starting it is what makes the second picture quick. When it can't be
+started the picture is drawn in the client's own process, and the facts say so. `--no-daemon` asks for that.
+
+## The page contract
+
+A kind is a page entry: browser code that exports `build` (`src/contract.ts` has the types).
+
+```ts
+export const build = async (input, host) => {        // once for each input
+  const logo = await host.file('logo.svg')           // files the input names, from its folder; null: there is none
+  return {
+    look: (look, frame) => ({ picture: canvas, says: [], missing: [] }),   // for every camera, cheap
+    says: ['what was built'], warnings: [], rows: [{ who: 0, label: 'Anna' }],
+  }
+}
+```
+
+- **Building and looking are apart**, so a page is kept for (bundle, input, options, folder) and the next look costs a frame.
+  `look` gives the same picture whatever was drawn before; a test compares a kept scene with a fresh one, byte for byte.
+- `look` is a plain object. A view that was given as a word is `{view: word}`, and only the kind knows what it means.
+- `frame.all` has all looks of the sheet: people are drawn at one scale. `rows` are what the input consists of; the rows that
+  were asked for (poses) are multiplied with them.
+- An `Error` that is thrown is for the caller, and its message is all they see. A `TypeError` and its like are bugs: they come
+  with their stack, and the scene is thrown away.
+- An entry **without** `build` just draws and sets `window.ready = true`. It is photographed as it is and has no views.
+- The checks of a file (`checkHouse`, `checkPerson`) run in the page, too: they are of the job's version of the library.
+- `Math.random` begins at the same seed in every page. The network is off: requests are answered inside the browser's
+  protocol (Playwright's routes), so there isn't even a local port that somebody else could ask for files.
+- Files are read when the page asks. Which ones it read is remembered with the scene, and one that has changed builds it anew.
+
+## Libraries
+
+A kind's entry is bundled for each job (0.1 s; kept until a source changes on the disk). formhouse, formfolk and three come from
+formshot's own dependencies, or from the folder a job names: evals compare published versions, and a daemon serves them all at
+once. All imports of one of the three go to the same copy, because two three.js in a page don't know each other's classes. Bun
+itself would silently take a package from its cache when a folder doesn't have it, so formshot looks for the folder by itself.
+
+In `package.json` they are ranges like all others; the committed `bun.lock` fixes what a checkout and CI draw with. Whoever
+installs formshot may get newer ones within the range, so the facts beside every picture say which versions drew it.
+
+## Browser
+
+Chrome on the card (`--use-angle=gl-egl`, as contexter found), without a window. When it doesn't start, or only finds a software
+driver: SwiftShader, in Playwright's headless shell, else in Chrome. `software` asks for that at once.
+
+Chromium's sandbox stays on. Ubuntu 24 and newer only let programs with an AppArmor profile have one: Chrome has it, the
+headless shell in `~/.cache` does not and does not start. There formshot draws in Chrome with SwiftShader, and CI
+switches the restriction off.
+
+formhouse gives its pictures as JPEG only; they are taken at quality 1 and written as PNG.
+
+## The daemon
+
+- **Place**: `$XDG_RUNTIME_DIR/formshot/<version>.sock`, else `<tmp>/formshot-<uid>/`, or `FORMSHOT_DIR`; folder 0700, socket
+  0600. Each version has its own, since an old daemon doesn't understand a new client.
+- **Protocol**, HTTP with JSON: `GET /` says who it is and what goes on (`Status`); `POST /shoot` takes a `Job` and gives
+  `{png: base64, facts}`, or `{error}` with 422 for what the caller can put right and 500 for a bug; `POST /stop` ends it.
+- The client reads the input's file, and the daemon the files that the input names: both are the same user on the same computer.
+- **One of it**: a daemon listens under a name of its own and then links the socket to the known name, which only one can have.
+- Three jobs at once, the others wait. A job has 60 s, or what it asks for. Then its page is closed, and when it doesn't let go
+  its browser; jobs that lose their browser through another one are drawn once more. A client that has gone takes its waiting job with it.
+- Eight scenes stay, the one unused for longest goes first. After ten minutes without work the daemon ends.
+
+## Later
+
+- **The daemon on the owner's server** (phil65.cloud): jobs would have to carry the files an input names, and `page` with its
+  foreign code would need more walls than a local daemon.
+- **The kinds' pages move into formhouse and formfolk**: each library knows its own cameras best, and a version would come with
+  the page that fits it. formhouse could then hand over its canvas instead of a JPEG.
+- **resvg for formmotion's clips**: frames that are SVG need no browser.
+- Villages (`formhouse/scenery`) as a kind.
+- **Not taken: a renderer in Rust (wgpu) over GLB.** It would be a second renderer whose look differs from what people see in
+  three.js, for milliseconds that don't matter beside the time a model thinks.

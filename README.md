@@ -1,0 +1,110 @@
+# formshot
+
+Pictures of 3D things from small text files, for agents: a house ([formhouse](https://github.com/phil65/formhouse)), people
+([formfolk](https://github.com/phil65/formfolk)), or any page of code that draws. One command, a PNG, and what there is to
+say about it. No page to write, no browser to drive.
+
+```bash
+bun add -g formshot                 # needs Bun, and Google Chrome or playwright's headless shell
+
+formshot villa.house.json --view south-east,ground,kitchen -o villa.png
+formshot '{body: {build: woman}}' --view front,face -o p.png
+formshot anna.person.yaml bruno.person.yaml --pose stand,sit
+formshot scene.ts --size 1400x900
+```
+
+It prints the absolute path of the picture, then the facts:
+
+```
+/work/villa.png
+house "villa", 2048 x 790, 2 pictures
+floors (rooms): ground (kitchen, hall), attic (attic)
+things: table, chair, stove
+- south-east: outside, seen from the south-east, all of it
+- chair: outside, seen from the north, close; MISSING "chair" is behind a wall or roof here: look from another side …
+1.9 s: scene was there, 2 pictures 1.9 s
+ANGLE (AMD, AMD Radeon 780M Graphics …); Google Chrome 159.0; formhouse 0.9.1, three 0.188.0
+```
+
+A file with errors is not drawn: the message says what to write instead. `--json` gives the facts as data.
+
+## Views
+
+Several with commas are the columns of one sheet. Words, or objects in braces.
+
+**House**
+
+| View | What |
+| --- | --- |
+| `outside` | the default, a little from the side |
+| `south`, `north-east`, … | outside, from there |
+| `above` | from straight above, north is up |
+| `ground` | the id of a floor: cut open, from above |
+| `kitchen`, `sofa`, `front-door` | the id of a room or a thing, close |
+| `kitchen@above` | one of these from a side |
+| `{eyes: sofa, focus: stove}` | as if one sat on the sofa and looked at the stove |
+| `{focus: sofa, around: [table]}` | with more things in the picture |
+| `{focus: sofa, alone: true}` | without the house, from the front and from behind |
+| `{view: ground, lines: true}` | with the cables and pipes in the walls |
+
+Files a house names (pictures, props) are read from its folder.
+
+**Person**: `front` (default), `side`, `back`, `three-quarter`, `above`, `face`, `face-side`, `face-three-quarter`,
+`face-back`, `face-above`, `bust`, `hand`, `feet`. Whole bodies on one sheet are drawn at one scale.
+
+Rows, each value one: `--pose` (a, stand, arms-up, squat, sit, stride, twist), `--mood` (calm, smile, laugh, angry, sad,
+surprised, asleep, disgusted), `--shading` (smooth, flat), `--shape jaw_drop=0.6`. What they do, as stills:
+`--order 'go: {to: [0, 0, 3]}' --at 0,0.5,1`.
+
+**Page**: a `.ts` or `.js` file that draws into the page and then sets `window.ready = true`. `three` can be imported without
+installing it, files beside it load by their name, the network is off. With `export const build` it has views and an input of
+its own, and is a kind like the others: `formshot thing.yaml --kind my-kind.ts --view a,b`
+([docs/design.md](docs/design.md), "The page contract").
+
+## Which kind, which version
+
+A file named `x.house.json`, `x.haus`, `x.person.yaml` or `x.ts` says what it is, otherwise what is in it does; `--kind house`
+says it for sure. formhouse, formfolk and three come with formshot. `--lib folder` takes them from there instead: a project with
+another version, or a checkout that is built. The facts say which versions drew. formhouse 0.6.3 and formfolk 0.2 are the
+oldest that were tried and work.
+
+## The card, or software
+
+With Chrome and a graphics card the card draws, else SwiftShader does, which takes seconds. `--software` asks for that:
+the same input gives the same bytes on every run, where cards differ a little. The facts name what drew. There is never a
+window.
+
+## The daemon
+
+The first picture starts a process that keeps the browser and the last eight scenes: the next look at the same thing skips the
+start, the bundle and the build. It is for this user only and ends after ten minutes without work. `formshot daemon status`,
+`formshot daemon stop`, and `--no-daemon` for a picture without it.
+
+## MCP
+
+`formshot mcp` is a server over stdio with one tool, `take_picture`: the picture and the facts.
+
+```json
+{ "mcpServers": { "formshot": { "command": "bunx", "args": ["formshot", "mcp"] } } }
+```
+
+<!-- mcp-name: io.github.phil65/formshot -->
+
+## From code
+
+```ts
+import { factsText, readRequest, shoot, Studio } from 'formshot'
+
+const { png, facts } = await shoot({ what: 'villa.house.json', views: ['south', 'ground'] }, { daemon: true })
+await Bun.write('villa.png', png)
+console.log(factsText(facts))
+
+// Without the daemon, for several: one browser that is yours.
+const studio = new Studio()
+await studio.shoot(readRequest({ what: '{body: {build: man}}', rows: [{ pose: 'sit' }], software: true }))
+await studio.close()
+```
+
+## Licence
+
+MIT
