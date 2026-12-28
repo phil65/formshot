@@ -25,8 +25,17 @@ export interface Frame {
   background?: string
   /** All pictures of the same sheet, this one among them: for whoever draws them at one scale. */
   all: Look[]
-  /** In a clip: this same picture in every frame, one after the other and this one among them. `all` has all of them, too. */
-  clip?: { fps: number; looks: Look[] }
+  clip?: InClip
+}
+
+export interface InClip {
+  fps: number
+  /** This same picture in every frame, one after the other. `all` of the frame has all of them, too. */
+  looks: Look[]
+  /** Which of them this one is. */
+  at: number
+  /** Goes off when nobody waits for the clip any more: for whoever prepares all of it before the first picture. */
+  signal: AbortSignal
 }
 
 export interface Taken {

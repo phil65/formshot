@@ -100,6 +100,7 @@ export async function openFilm(size: FilmSize, wanted: VideoFormat | undefined):
   const output = new Output({ format: container, target })
   let encoded = 0
   let added = 0
+  let finishing = false
   const source = new VideoSampleSource({ ...encodingOf(format, size), onEncodedPacket: () => encoded++ })
   output.addVideoTrack(source, { frameRate: size.fps })
   // Nothing of the clock: the same clip is the same file.
@@ -118,10 +119,12 @@ export async function openFilm(size: FilmSize, wanted: VideoFormat | undefined):
       }
     },
     async finish() {
+      finishing = true
       await output.finalize()
       if (encoded !== added) throw new RangeError(`The encoder left out ${added - encoded} of ${added} frames`)
       return new Blob([target.buffer!], { type: `video/${format}` })
     },
-    cancel: () => output.cancel(),
+    // One that is finished has nothing left to end, and says so in the console.
+    cancel: async () => (finishing ? undefined : output.cancel()),
   }
 }

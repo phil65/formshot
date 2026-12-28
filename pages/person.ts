@@ -19,7 +19,8 @@ import coarse from 'formfolk/body-coarse.bin'
 import fine from 'formfolk/body.bin'
 import { type FigureObject, figureObject } from 'formfolk/three'
 import { Box3, DoubleSide, FrontSide, GridHelper, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three'
-import type { Build, Frame, Look, Taken } from '../src/contract.js'
+import type { Build, Frame, InClip, Look, Taken } from '../src/contract.js'
+import { breathe } from './breathe.js'
 import { createStudio, type Studio } from './person-studio.js'
 import { assertAlive } from './webgl.js'
 
@@ -69,6 +70,15 @@ interface Standing {
   moves: boolean
 }
 
+/** Everybody on a sheet, or in a clip. */
+interface Posed {
+  standings: Map<Look, Standing>
+  /** Of the largest who is seen whole: whole bodies are drawn at one scale. As wide as deep. */
+  whole: Vector3
+  /** In a clip a face or a hand is as large in every frame, by the largest of its own. */
+  runs: Map<Look[], Vector3>
+}
+
 function oneOf<T>(table: Record<string, T>, name: unknown, what: string): T {
   if (Object.hasOwn(table, String(name))) return table[String(name)]!
   throw new Error(`There is no ${what} "${String(name)}". There are: ${Object.keys(table).join(', ')}.`)
@@ -97,7 +107,7 @@ export const build: Build = async (input, { options }) => {
   const model: Model = await readModel(new Uint8Array(await (await fetch(body)).arrayBuffer()))
   const cast = people.map((person): One => ({ figure: buildFigure(person as Person, model), objects: {} }))
   const studio = createStudio()
-  const sheets = new WeakMap<Look[], Map<Look, Standing>>()
+  const sheets = new WeakMap<Look[], Promise<Posed>>()
   return {
     warnings,
     moves: true,
@@ -105,10 +115,10 @@ export const build: Build = async (input, { options }) => {
       who,
       label: (person as Person).name ?? (people.length > 1 ? `person ${who + 1}` : ''),
     })),
-    look(look, frame) {
+    async look(look, frame) {
       // All of a sheet are posed first: whole bodies are drawn at one scale, so it shows who is taller.
       if (!sheets.has(frame.all)) sheets.set(frame.all, posedAll(cast, frame))
-      return take(studio, sheets.get(frame.all)!, look, frame)
+      return take(studio, await sheets.get(frame.all)!, look, frame)
     },
   }
 }
@@ -116,20 +126,37 @@ export const build: Build = async (input, { options }) => {
 // ── How they stand ──────────────────────────────────────────────────────────
 
 /** Those that only differ in the camera are posed once. */
-function posedAll(cast: One[], { all, clip }: Frame): Map<Look, Standing> {
-  if (clip && clip.looks[0]!.orders === undefined)
+async function posedAll(cast: One[], { all, clip }: Frame): Promise<Posed> {
+  if (clip && all.every(({ orders }) => orders === undefined))
     throw new Error(
       "Nobody moves in this clip: say what they do, --order 'go: {to: [0, 0, 3]}' (rows: [{orders: [{go: {to: [0, 0, 3]}}]}]).",
     )
   const known = new Map<string, Standing>()
-  return new Map(
-    all.map((look) => {
-      const key = JSON.stringify({ ...look, view: undefined })
-      if (!known.has(key)) known.set(key, standing(cast, look))
-      return [look, known.get(key)!]
-    }),
-  )
+  const standings = new Map<Look, Standing>()
+  const whole = new Vector3()
+  for (const look of all) {
+    // Beside those who move somebody may just stand, the same in every frame.
+    const shown = clip && look.orders === undefined ? { ...look, at: undefined } : look
+    const key = JSON.stringify({ ...shown, view: undefined })
+    let one = known.get(key)
+    if (!one) {
+      one = standing(cast, shown)
+      known.set(key, one)
+      // A long clip is posed for seconds before its first picture.
+      if (clip) await breathe()
+      clip?.signal.throwIfAborted()
+    }
+    standings.set(look, one)
+    const { frame } = viewOf(look)
+    const box = boxIn(one, frame)
+    if (frame === 'body') whole.max(new Vector3(wide(box), box.max.y, wide(box)))
+  }
+  return { standings, whole, runs: new Map() }
 }
+
+const viewOf = ({ view = 'front' }: Look) => oneOf(VIEWS, view, 'view')
+
+const wide = ({ min, max }: Box3): number => Math.max(max.x - min.x, max.z - min.z)
 
 function standing(cast: One[], look: Look): Standing {
   const strange = Object.keys(look).find((key) => !FIELDS.includes(key))
@@ -210,17 +237,13 @@ const camera = new PerspectiveCamera(24, 1, 0.05, 60)
 const grid = new GridHelper(40, 80, 0x9a968f, 0xc9c5bd)
 grid.position.y = 0.002
 
-function take(studio: Studio, standings: Map<Look, Standing>, look: Look, frame: Frame): Taken {
+function take(studio: Studio, posed: Posed, look: Look, frame: Frame): Taken {
   assertAlive(studio.renderer.getContext())
-  const view = oneOf(VIEWS, look.view ?? 'front', 'view')
-  const { one, pose, shading, says, moves } = standings.get(look)!
+  const view = viewOf(look)
+  const { one, pose, shading, says, moves } = posed.standings.get(look)!
   const thing = (one.objects[shading] ??= figureObject(one.figure, { material: (part) => materialOf(part, shading) }))
   thing.applyPose(pose)
-  const { clip } = frame
-  const run = (clip?.looks ?? [look]).map((other) => boxIn(standings.get(other)!, view.frame))
-  const centre = steady(run, clip ? clip.looks.indexOf(look) : 0, clip ? Math.round(clip.fps / 2) : 0)
-  const all = view.frame === 'body' ? [...standings.values()].map((other) => boxIn(other, 'body')) : run
-  const box = atOneScale(centre, all, view.frame === 'body')
+  const box = boxFor(posed, look, view.frame, frame)
   aim(view, box, frame)
   studio.light(box.getCenter(new Vector3()), (view.turn * Math.PI) / 180)
   const things = moves ? [thing.object, grid] : [thing.object]
@@ -232,26 +255,32 @@ function take(studio: Studio, standings: Map<Look, Standing>, look: Look, frame:
   }
 }
 
-/**
- * The middle of what is seen, over half a second before and after in a clip: a camera that goes by the arms and the head of
- * each frame would sway with them, and hide what it should show.
- */
-function steady(run: Box3[], at: number, reach: number): Vector3 {
-  const near = Math.min(reach, at, run.length - 1 - at)
-  const some = run.slice(at - near, at + near + 1)
-  const sum = some.reduce((sum, box) => sum.add(box.getCenter(new Vector3())), new Vector3())
-  return sum.divideScalar(some.length)
-}
-
-/** As large as the largest of `all`. Whole bodies are as wide as deep, and stand on the floor. */
-function atOneScale(centre: Vector3, all: Box3[], whole: boolean): Box3 {
-  const size = all.reduce((most, box) => most.max(box.getSize(new Vector3())), new Vector3())
-  if (whole) {
-    const tallest = Math.max(...all.map(({ max }) => max.y))
-    centre.setY(tallest / 2)
-    size.set(Math.max(size.x, size.z), tallest, Math.max(size.x, size.z))
+/** What the camera shows: in the middle what this look has there, and as large as the largest it is compared with. */
+function boxFor({ standings, whole, runs }: Posed, look: Look, name: FrameName, { clip }: Frame): Box3 {
+  const boxOfLook = (other: Look) => boxIn(standings.get(other)!, name)
+  const centre = clip ? steady(clip, boxOfLook) : boxOfLook(look).getCenter(new Vector3())
+  if (name === 'body') return new Box3().setFromCenterAndSize(centre.setY(whole.y / 2), whole)
+  const run = clip?.looks ?? [look]
+  let size = runs.get(run)
+  if (!size) {
+    size = new Vector3()
+    const one = new Vector3()
+    for (const other of run) size.max(boxOfLook(other).getSize(one))
+    runs.set(run, size)
   }
   return new Box3().setFromCenterAndSize(centre, size)
+}
+
+/**
+ * The middle of what is seen, over half a second before and after: a camera that goes by the arms and the head of each frame
+ * would sway with them, and hide what it should show.
+ */
+function steady({ looks, at, fps }: InClip, boxOfLook: (look: Look) => Box3): Vector3 {
+  const near = Math.min(Math.round(fps / 2), at, looks.length - 1 - at)
+  const sum = new Vector3()
+  const one = new Vector3()
+  for (const look of looks.slice(at - near, at + near + 1)) sum.add(boxOfLook(look).getCenter(one))
+  return sum.divideScalar(near * 2 + 1)
 }
 
 function aim({ turn, up, frame: name }: (typeof VIEWS)[string], box: Box3, { width, height }: Frame): void {

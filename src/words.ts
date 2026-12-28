@@ -143,7 +143,7 @@ export function readWords(args: string[]): Command {
     ...(size !== undefined && sizeIn(size)),
     ...(values.background !== undefined && { background: values.background }),
     ...(values.labels !== undefined && { labels: values.labels }),
-    ...((across ?? moving) && { across: true }),
+    ...(across !== undefined ? { across } : moving && { across: true }),
     ...(wrap !== undefined ? { wrap: number(wrap, 'wrap') } : moving && { wrap: at.length }),
     ...(values.lib !== undefined && { lib: values.lib }),
     ...(values.root !== undefined && { root: values.root }),

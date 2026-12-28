@@ -22,12 +22,13 @@ const ball = page(
     const canvas = document.createElement('canvas')
     return {
       moves: true,
-      async look({ at = 0, wait = 0 }, { width, height }) {
+      async look({ at = 0, wait = 0, paper }, { width, height }) {
         await new Promise((done) => setTimeout(done, wait))
         canvas.width = width; canvas.height = height
         const pen = canvas.getContext('2d')
+        if (paper) { pen.fillStyle = paper; pen.fillRect(0, 0, width, height) }
         pen.fillStyle = 'crimson'
-        pen.fillRect(at * 100, height / 2, 30, 30)
+        pen.fillRect(at * 160, 60, 30, 30)
         return { picture: canvas, says: ['at ' + at] }
       },
     }
@@ -88,6 +89,38 @@ test('a page that says it moves; sides are even, and what it says comes once', a
   await expect(draw({ what: plain, clip: webm })).rejects.toThrow("is photographed as it is and can't move")
 })
 
+test('a picture that is clear in places shows nothing of the frame before', async () => {
+  const clear = await draw({ what: ball, clip: webm })
+  const white = await draw({ what: ball, clip: webm, rows: [{ paper: 'white' }] })
+  expect(Buffer.from(clear.png).equals(Buffer.from(white.png))).toBe(true)
+  expect((await inside(clear.video!)).frames).toEqual((await inside(white.video!)).frames)
+})
+
+test('whoever moves can have somebody beside them who stands', async () => {
+  const walks = { orders: [{ go: { to: [0, 0, 3] } }] }
+  const request = { what: anna, options: { body: 'coarse' }, clip: { ...webm, to: 0.25 } }
+  for (const rows of [
+    [walks, { pose: 'sit' }],
+    [{ mood: 'smile' }, walks],
+  ]) {
+    const { facts } = await draw({ ...request, rows, views: ['front', 'face'] })
+    expect(facts.pictures).toHaveLength(4)
+    expect(facts.clip).toMatchObject({ width: 320, height: 284, frames: 2 })
+  }
+})
+
+test('whenever it is cancelled, the scene stays and has nothing to complain about', async () => {
+  await draw({ what: ball })
+  for (let after = 20; after <= 300; after += 40) {
+    const stop = new AbortController()
+    setTimeout(() => stop.abort(new Error('nobody waits')), after)
+    const ended = await draw({ what: ball, clip: webm }, undefined, stop.signal).catch((error: Error) => error.message)
+    if (typeof ended === 'string') expect(ended).toBe('nobody waits')
+    const { facts } = await draw({ what: ball })
+    expect([facts.kept, facts.console]).toEqual([true, []])
+  }
+})
+
 test('one that nobody waits for ends between two frames, and the scene stays', async () => {
   await draw({ what: ball })
   const stop = new AbortController()
@@ -131,6 +164,8 @@ test('the words of a clip, and the name that says its format', () => {
   const clip = (...words: string[]) => readWords(['{}', ...words]).request.clip
   expect(clip('--clip', '1..3', '--fps', '12', '-o', 'a.webm')).toEqual({ from: 1, to: 3, fps: 12, format: 'webm' })
   expect(clip('--clip', '3')).toEqual({ from: 0, to: 3, fps: 24 })
+  const across = (...words: string[]) => readWords(['a.yaml', 'b.yaml', '--clip', '3', ...words]).request.across
+  expect([across(), across('--across'), across('--no-across')]).toEqual([undefined, true, false])
   expect(() => clip('--clip', '0..3', '-o', 'a.png')).toThrow('.mp4 (H.264) or .webm (VP9)')
   expect(() => clip('-o', 'a.mp4')).toThrow('--clip 0..3')
   expect(() => clip('--fps', '12')).toThrow('--clip 0..3 --fps 12')
@@ -142,4 +177,12 @@ test('several people are beside each other, and few of many frames are stills', 
   expect([sheet.width, sheet.height]).toEqual([800, 662])
   expect(stills.cells.map(({ frame }) => frame)).toEqual([0, 10, 20, 30, 41, 51, 61, 71])
   expect(stills.cells[4]).toMatchObject({ label: '1.71 s', x: 0, y: 353 })
+})
+
+test('the sheet of stills stays small enough for a canvas, however tall a frame is', () => {
+  const request = { what: ball, clip: { to: 1, fps: 8 }, width: 400, height: 8192, views: ['a', 'b'] }
+  const job = readRequest({ ...request, labels: false, across: false, rows: [{}] })
+  const tall = planClip(job, job.clip!, [{}])
+  expect(tall.stills.height).toBeLessThanOrEqual(3200)
+  expect(tall.stills.width).toBeGreaterThan(0)
 })

@@ -38,8 +38,8 @@ export interface PageApi {
   build(input: unknown, options: Record<string, unknown>): Promise<Summary | Failure>
   take(plan: Plan): Promise<Sheet | Failure>
   clip(plan: ClipPlan): Promise<Film | Failure>
-  /** Bytes of the video, as base64. */
-  piece(from: number, to: number): Promise<string>
+  /** Bytes of the video, as base64; null after `stop`. */
+  piece(from: number, to: number): Promise<string | null>
   /** Ends a clip that is being drawn, and forgets one that is done. */
   stop(): void
 }
@@ -206,10 +206,13 @@ export class Scene {
       if ('failure' in answer) throw this.#wrong(answer)
       const pieces: Buffer[] = []
       for (let from = 0; from < answer.bytes; from += PIECE) {
+        signal.throwIfAborted()
         const ends = [from, from + PIECE] as const
         const text = await this.#alive(
           this.page.evaluate((at) => (window as unknown as { formshot: PageApi }).formshot.piece(...at), ends),
         )
+        // Only `stop` takes it away, so the page is well.
+        if (text === null) throw signal.aborted ? signal.reason : new PageError('The page has lost its video.')
         pieces.push(Buffer.from(text, 'base64'))
       }
       stop()

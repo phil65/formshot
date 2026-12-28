@@ -12,6 +12,7 @@ const MOST_PIXELS = 2_000_000_000
 const STILLS = 8
 /** Of the sheet of stills: models look at about 1568. */
 const WIDE = 1600
+const TALL = 3200
 const LINE = 22
 
 export interface Still {
@@ -70,13 +71,15 @@ export function planClip(job: Job, clip: Clip, rows: Look[]): ClipPlan {
 function stillsOf({ width, height }: Plan, clip: Clip, frames: number): ClipPlan['stills'] {
   const count = Math.min(STILLS, frames)
   const columns = Math.min(count, width > height * 2 ? 2 : 4)
-  const scale = Math.min(1, WIDE / columns / width)
-  const size = { width: Math.round(width * scale), height: Math.round(height * scale) }
+  const lines = Math.ceil(count / columns)
+  const scale = Math.min(1, WIDE / columns / width, (TALL / lines - LINE) / height)
+  const scaled = (side: number) => Math.max(1, Math.floor(side * scale))
+  const size = { width: scaled(width), height: scaled(height) }
   const tall = size.height + LINE
   const cells = Array.from({ length: count }, (_, i): Still => {
     const frame = Math.round((i * (frames - 1)) / (count - 1))
     const label = `${secondOf(clip, frame).toFixed(2)} s`
     return { frame, label, x: (i % columns) * size.width, y: Math.floor(i / columns) * tall }
   })
-  return { width: columns * size.width, height: Math.ceil(count / columns) * tall, size, line: LINE, cells }
+  return { width: columns * size.width, height: lines * tall, size, line: LINE, cells }
 }

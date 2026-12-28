@@ -3,6 +3,7 @@ import type { ClipPlan } from '../src/clip.js'
 import type { Build, Built, Frame, Look } from '../src/contract.js'
 import type { Failure, Film, PageApi, Sheet, Summary } from '../src/scene.js'
 import type { Plan } from '../src/sheet.js'
+import { breathe } from './breathe.js'
 
 type Entry = { build?: Build }
 
@@ -106,21 +107,13 @@ async function sheet(built: Built, plan: Plan): Promise<Sheet> {
   return { png: await base64(await pngOf(pen.canvas)), pictures }
 }
 
-/** Lets go for a moment: whoever wants a clip ended is heard. A timer would take four milliseconds. */
-const breathe = () =>
-  new Promise((done) => {
-    const { port1, port2 } = new MessageChannel()
-    port1.onmessage = done
-    port2.postMessage(0)
-  })
-
 /** The clip that is being drawn, and the one that is done. */
-let filming: { stopped: boolean } | undefined
+let filming: AbortController | undefined
 let video: Blob | undefined
 
 async function clip(built: Built, plan: ClipPlan): Promise<Film> {
-  const mine = { stopped: false }
-  filming = mine
+  filming = new AbortController()
+  const { signal } = filming
   video = undefined
   const { sheet, from, fps, frames, stills } = plan
   const times = { drawing: 0, encoding: 0 }
@@ -129,18 +122,23 @@ async function clip(built: Built, plan: ClipPlan): Promise<Film> {
   const { openFilm } = (await import(address)) as typeof import('./film.js')
   const film = await openFilm({ width: sheet.width, height: sheet.height, fps }, plan.format)
   try {
-    const pen = paper(sheet.width, sheet.height, sheet.background)
+    const pen = paper(sheet.width, sheet.height)
     const still = paper(stills.width, stills.height)
     // Every frame's looks are known from the start: what moves can be shown at one scale.
     const looks = Array.from({ length: frames }, (_, i) =>
       sheet.cells.map(({ look }) => ({ ...look, at: from + i / fps })),
     )
     const all = looks.flat()
-    const runs = sheet.cells.map((_, cell) => ({ fps, looks: looks.map((one) => one[cell]!) }))
+    const runs = sheet.cells.map((_, cell) => ({ fps, signal, looks: looks.map((one) => one[cell]!) }))
     const pictures: Sheet['pictures'] = sheet.cells.map(() => ({ seconds: 0, says: [], missing: [] }))
     for (let i = 0; i < frames; i++) {
       const began = performance.now()
-      const drawn = await paint(pen, built, sheet, looks[i]!, (cell) => ({ all, clip: runs[cell]! }))
+      // A picture may be clear in places: the frame before would show through. A video has no clear background, either.
+      for (const colour of [PAPER, sheet.background ?? PAPER]) {
+        pen.fillStyle = colour
+        pen.fillRect(0, 0, sheet.width, sheet.height)
+      }
+      const drawn = await paint(pen, built, sheet, looks[i]!, (cell) => ({ all, clip: { ...runs[cell]!, at: i } }))
       for (const { label, x, y } of stills.cells.filter(({ frame }) => frame === i)) {
         still.drawImage(pen.canvas, x, y, stills.size.width, stills.size.height)
         write(still, label, { x, y: y + stills.size.height, width: stills.size.width, line: stills.line })
@@ -151,14 +149,18 @@ async function clip(built: Built, plan: ClipPlan): Promise<Film> {
       times.encoding += performance.now() - done
       drawn.forEach((one, cell) => tell(pictures[cell]!, one, i === 0))
       await breathe()
-      if (mine.stopped) throw new Error('Nobody waits for this clip any more.')
+      signal.throwIfAborted()
     }
     const last = performance.now()
-    video = await film.finish()
+    const file = await film.finish()
     times.encoding += performance.now() - last
     const { format, codec } = film
+    const png = await base64(await pngOf(still.canvas))
+    // Kept only for somebody who will take it: `stop` may have come while it was finished.
+    signal.throwIfAborted()
+    video = file
     return {
-      ...{ png: await base64(await pngOf(still.canvas)), pictures, format, codec, bytes: video.size },
+      ...{ png, pictures, format, codec, bytes: file.size },
       seconds: { drawing: times.drawing / 1000, encoding: times.encoding / 1000 },
     }
   } catch (error) {
@@ -221,9 +223,9 @@ export function begin(load: () => Promise<unknown>): void {
         return failure(error)
       }
     },
-    piece: (from, to) => base64(video!.slice(from, to)),
+    piece: async (from, to) => (video ? base64(video.slice(from, to)) : null),
     stop() {
-      if (filming) filming.stopped = true
+      filming?.abort(new Error('Nobody waits for this clip any more.'))
       video = undefined
     },
   }
