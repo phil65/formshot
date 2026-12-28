@@ -2,7 +2,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { factsText } from './facts.js'
+import { forModel, LONGEST, longestIn } from './for-model.js'
 import { ROWS_GUIDE, VIEWS_GUIDE } from './guide.js'
+import { say } from './output.js'
+import { until } from './queue.js'
 import { VERSION } from './root.js'
 import { shoot } from './shoot.js'
 import { messageOf, ShotError } from './shot-error.js'
@@ -20,7 +23,7 @@ export interface JsonRpcRequest {
   jsonrpc: '2.0'
   id?: string | number | null
   method: string
-  params?: Record<string, unknown>
+  params?: Record<string, unknown> | null
 }
 
 export interface JsonRpcResponse {
@@ -30,7 +33,7 @@ export interface JsonRpcResponse {
   error?: { code: number; message: string; data?: unknown }
 }
 
-type Block = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: 'image/png' }
+type Block = { type: 'text'; text: string } | { type: 'image'; data: string; mimeType: 'image/png' | 'image/jpeg' }
 
 export interface ToolResult {
   content: Block[]
@@ -85,9 +88,17 @@ ${ROWS_GUIDE}`,
         ...words,
         description: 'A folder whose formhouse, formfolk and three are taken: a project, or a checkout.',
       },
+      root: {
+        ...words,
+        description:
+          "Files are read from the input's own folder only (for a text: the working folder); this allows a wider one that has it in it.",
+      },
       software: { type: 'boolean', description: 'Without the graphics card: slower, the same picture on every run.' },
       timeout: number('Seconds it may take. Default 60.'),
-      save: { ...words, description: 'Also writes the picture to this path.' },
+      longest: number(
+        `Pixels of the long side of the picture in the answer. Default ${LONGEST}: more than models look at helps nobody.`,
+      ),
+      save: { ...words, description: 'Also writes the picture to this path, as PNG and in full size.' },
     },
     required: ['what'],
   },
@@ -99,20 +110,25 @@ const failed = (text: string): ToolResult => ({ content: [{ type: 'text', text }
 /** Never throws: what is wrong is an answer, too. */
 export async function callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
   if (name !== TOOL.name) return failed(`There is no tool "${name}", only ${TOOL.name}.`)
-  const { save, ...request } = args
+  const { save, longest, ...request } = args
   try {
     if (save !== undefined && (typeof save !== 'string' || !save)) throw new ShotError('save is the path of a file.')
+    const most = longestIn(longest)
     const { png, facts } = await shoot(request as unknown as Request, { daemon: true, ...(signal && { signal }) })
     const path = save === undefined ? undefined : resolve(save)
     if (path) {
       mkdirSync(dirname(path), { recursive: true })
       writeFileSync(path, png)
     }
-    const text = [...(path ? [path] : []), factsText(facts)].join('\n')
+    const { bytes, mimeType, width, height } = await forModel(png, facts, most)
+    const whole = width === facts.width && mimeType === 'image/png'
+    const sent = `sent as ${mimeType === 'image/png' ? 'PNG' : 'JPEG'}, ${width} x ${height}`
+    const file = path ? [`${path}${whole ? '' : ' has the whole picture, as PNG'}`] : []
+    const text = [...file, factsText(facts), whole ? '' : `${sent}${path ? '' : '; save: PATH writes it whole'}`]
     return {
       content: [
-        { type: 'image', data: Buffer.from(png).toString('base64'), mimeType: 'image/png' },
-        { type: 'text', text },
+        { type: 'image', data: Buffer.from(bytes).toString('base64'), mimeType },
+        { type: 'text', text: text.filter(Boolean).join('\n') },
       ],
     }
   } catch (error) {
@@ -125,7 +141,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /** Null: a notification, which has no answer. */
 export async function handleRequest(
-  { id, method, params = {} }: JsonRpcRequest,
+  { id, method, params: given }: JsonRpcRequest,
   signal?: AbortSignal,
 ): Promise<JsonRpcResponse | null> {
   if (id === undefined) return null
@@ -134,6 +150,9 @@ export async function handleRequest(
     ...{ jsonrpc: '2.0', id },
     error: { code, message, ...(data !== undefined && { data }) },
   })
+  // Some clients write null for none.
+  const params = given ?? {}
+  if (!isRecord(params)) return wrong(-32602, 'params has to be an object')
   const asked = isRecord(params._meta) ? params._meta[META_VERSION] : undefined
   if (typeof asked === 'string' && ![NEWEST, ...OLDER].includes(asked)) {
     return wrong(UNSUPPORTED_VERSION, 'Unsupported protocol version', {
@@ -164,31 +183,47 @@ export async function handleRequest(
   }
 }
 
+export interface McpStreams {
+  input?: ReadableStream<Uint8Array>
+  /** Resolves when the line is gone. */
+  write?: (line: string) => Promise<void>
+  /** Ends the server and what it is drawing. */
+  signal?: AbortSignal
+}
+
 /** Until the input ends. Requests are answered side by side; one that is cancelled is not answered. */
-export async function startMcpServer(
-  input: ReadableStream<Uint8Array> = Bun.stdin.stream(),
-  write: (line: string) => void = (line) => void process.stdout.write(line),
-): Promise<void> {
+export async function startMcpServer({
+  input = Bun.stdin.stream(),
+  write = say,
+  signal = new AbortController().signal,
+}: McpStreams = {}): Promise<void> {
   const running = new Map<unknown, AbortController>()
   const send = (response: JsonRpcResponse) => write(`${JSON.stringify(response)}\n`)
-  const error = (code: number, message: string) => send({ jsonrpc: '2.0', id: null, error: { code, message } })
+  const wrong = (id: JsonRpcResponse['id'], code: number, message: string) =>
+    send({ jsonrpc: '2.0', id, error: { code, message } })
 
   const take = async (line: string): Promise<void> => {
     let request: unknown
     try {
       request = JSON.parse(line)
     } catch {
-      return error(-32700, 'Parse error')
+      return wrong(null, -32700, 'Parse error')
     }
-    if (!isRecord(request) || typeof request.method !== 'string') return error(-32600, 'Invalid Request')
+    if (!isRecord(request) || typeof request.method !== 'string') return wrong(null, -32600, 'Invalid Request')
     if (request.method === 'notifications/cancelled') {
       return running.get(isRecord(request.params) ? request.params.requestId : undefined)?.abort()
     }
+    const { id, ...asked } = request as unknown as JsonRpcRequest
     const stop = new AbortController()
-    running.set(request.id, stop)
-    const response = await handleRequest(request as unknown as JsonRpcRequest, stop.signal)
-    running.delete(request.id)
-    if (response && !stop.signal.aborted) send(response)
+    if (id !== undefined) running.set(id, stop)
+    try {
+      const response = await handleRequest({ ...asked, id }, AbortSignal.any([signal, stop.signal]))
+      if (response && !stop.signal.aborted) await send(response)
+    } catch (error) {
+      if (id !== undefined) await wrong(id, -32603, messageOf(error))
+    } finally {
+      running.delete(id)
+    }
   }
 
   const answers = new Set<Promise<void>>()
@@ -197,13 +232,18 @@ export async function startMcpServer(
     const answer = take(line).finally(() => answers.delete(answer))
     answers.add(answer)
   }
-  let rest = ''
-  const decoder = new TextDecoder()
-  for await (const chunk of input) {
-    const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n')
-    rest = lines.pop()!
-    lines.forEach(begin)
+  const read = async () => {
+    let rest = ''
+    const decoder = new TextDecoder()
+    for await (const chunk of input) {
+      const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n')
+      rest = lines.pop()!
+      lines.forEach(begin)
+    }
+    begin(rest)
   }
-  begin(rest)
+  await until(signal, read()).catch((error: unknown) => {
+    if (!signal.aborted) throw error
+  })
   await Promise.all(answers)
 }

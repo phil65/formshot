@@ -1,6 +1,6 @@
 /** formshot: pictures of 3D things from small text files, for agents. */
 export { shoot, type ShootOptions } from './shoot.js'
-export { Studio, type StudioOptions } from './studio.js'
+export { Studio, StudioClosed, type StudioOptions } from './studio.js'
 export { readRequest } from './request.js'
 export { factsText } from './facts.js'
 export { ShotError } from './shot-error.js'

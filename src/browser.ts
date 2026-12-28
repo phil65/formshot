@@ -2,7 +2,7 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { homedir, platform } from 'node:os'
 import { join } from 'node:path'
-import { type Browser, chromium, type LaunchOptions } from 'playwright-core'
+import type { Browser, LaunchOptions } from 'playwright-core'
 import { messageOf, ShotError } from './shot-error.js'
 
 /** Colours as they are written, and no way out: a page gets its files from formshot alone (`page-files.ts`). */
@@ -55,6 +55,8 @@ function softwareWays(): Way[] {
 }
 
 async function launch({ name, options }: Way): Promise<Opened> {
+  // It takes a second to load, and whoever only asks the daemon doesn't need it.
+  const { chromium } = await import('playwright-core')
   // Whoever started it ends it: `Studio.close`. The sandbox is off with playwright unless one asks for it.
   const signals = { handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false }
   const browser = await chromium.launch({ headless: true, chromiumSandbox: true, ...signals, ...options })

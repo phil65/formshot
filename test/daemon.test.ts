@@ -64,7 +64,10 @@ test('the MCP server gives the picture and the facts', async () => {
     stdin: 'pipe',
     stdout: 'pipe',
   })
-  const call = { name: 'take_picture', arguments: { ...SMALL, what: person, options: { body: 'coarse' } } }
+  const call = {
+    name: 'take_picture',
+    arguments: { ...SMALL, what: person, options: { body: 'coarse' }, longest: 80, save: 'c.png' },
+  }
   const send = (id: number | undefined, method: string, params: object) =>
     child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
   send(1, 'initialize', { protocolVersion: '2025-06-18' })
@@ -83,12 +86,15 @@ test('the MCP server gives the picture and the facts', async () => {
   expect(result(2).tools).toHaveLength(1)
   const [image, text] = result(3).content
   expect(image).toMatchObject({ type: 'image', mimeType: 'image/png' })
-  expect(sizeOf(Buffer.from(image.data, 'base64'))).toEqual([160, 120])
+  expect(sizeOf(Buffer.from(image.data, 'base64'))).toEqual([80, 60])
+  expect(sizeOf(await Bun.file(join(folder, 'c.png')).bytes())).toEqual([160, 120])
+  expect(text.text).toStartWith(`${join(folder, 'c.png')} has the whole picture`)
+  expect(text.text).toEndWith('sent as PNG, 80 x 60')
   expect(text.text).toContain('scene was there')
   expect(result(4)).toMatchObject({ isError: true })
 })
 
-test('it leaves nothing behind, and one that was killed is replaced', async () => {
+test('it leaves nothing behind, and one that was killed is replaced by one', async () => {
   const { pid } = (await stopDaemon())!
   expect(readdirSync(folder).filter((name) => name.includes('.sock'))).toEqual([])
   expect(() => process.kill(pid, 0)).toThrow()
@@ -99,8 +105,10 @@ test('it leaves nothing behind, and one that was killed is replaced', async () =
   await child.exited
   expect(readdirSync(folder)).toContain(`${VERSION}.sock`)
   // The minutes without work after which it ends by itself.
-  const next = (await startDaemon({ idle: 0.01 }))!
+  const started = await Promise.all([1, 2, 3].map(() => startDaemon({ idle: 0.05 })))
+  const [next, ...others] = started.filter((one) => one !== undefined)
+  expect(others).toEqual([])
   expect((await answering())!.pid).toBe(process.pid)
-  await next.ended
+  await next!.ended
   expect(await answering()).toBeUndefined()
 })

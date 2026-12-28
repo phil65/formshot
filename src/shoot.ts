@@ -1,7 +1,6 @@
-import type { Request, Shot } from './types.js'
+import type { Job, Request, Shot } from './types.js'
 import { askDaemon, NoDaemon } from './daemon/client.js'
 import { readRequest } from './request.js'
-import { shootAlone } from './studio.js'
 
 export interface ShootOptions {
   /**
@@ -14,15 +13,21 @@ export interface ShootOptions {
   signal?: AbortSignal
 }
 
+/** What draws is only loaded when it does: mostly the daemon draws. */
+const drawHere = async (job: Job, signal?: AbortSignal): Promise<Shot> => {
+  const { shootAlone } = await import('./studio.js')
+  return shootAlone(job, signal)
+}
+
 /** A picture (PNG) of what is asked for, and the facts about it. */
 export async function shoot(request: Request, { daemon = false, cwd, signal }: ShootOptions = {}): Promise<Shot> {
   const job = readRequest(request, cwd)
-  if (!daemon) return shootAlone(job)
+  if (!daemon) return drawHere(job, signal)
   try {
     return await askDaemon(job, signal)
   } catch (error) {
     if (!(error instanceof NoDaemon)) throw error
-    const shot = await shootAlone(job)
+    const shot = await drawHere(job, signal)
     shot.facts.notes = [...shot.facts.notes, `Drawn without the daemon: ${error.message}.`]
     return shot
   }
