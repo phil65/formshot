@@ -45,6 +45,8 @@ type Answer = { svg: string; paper: string } | { wrong: string }
 /** In the frame, before anything of the page. */
 function bridge(): void {
   addEventListener('message', ({ data, ports: [port] }) => {
+    // The page may send messages of its own.
+    if (!port) return
     try {
       const { __draw } = globalThis as unknown as { __draw?: (at: number) => void }
       if (!__draw) throw new Error('it has no __draw(seconds)')
@@ -53,9 +55,9 @@ function bridge(): void {
       if (!svg) throw new Error('there is no <svg> in its frame')
       const papers = [document.body, document.documentElement].map((one) => getComputedStyle(one).backgroundColor)
       const paper = papers.find((colour) => colour !== 'rgba(0, 0, 0, 0)') ?? 'white'
-      port!.postMessage({ svg: new XMLSerializer().serializeToString(svg), paper })
+      port.postMessage({ svg: new XMLSerializer().serializeToString(svg), paper })
     } catch (error) {
-      port!.postMessage({ wrong: error instanceof Error ? error.message : String(error) })
+      port.postMessage({ wrong: error instanceof Error ? error.message : String(error) })
     }
   })
 }
@@ -80,7 +82,7 @@ export async function openClip(name: string, { text, nonce }: ClipPage) {
       const drawn = await answer
       port1.close()
       if ('wrong' in drawn) throw new Error(`${name} did not draw second ${second}: ${drawn.wrong}.`)
-      return { svg: svgOf(`Second ${second} of ${name}`, drawn.svg), paper: drawn.paper }
+      return { svg: svgOf(`Second ${second} of ${name}`, String(drawn.svg)), paper: drawn.paper }
     },
   }
 }

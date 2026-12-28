@@ -142,7 +142,7 @@ test('no program in it runs, and it loads nothing but files of its folder', asyn
   const refused = facts.console.filter((line) => line.startsWith('refused: ')).join('\n')
   expect(refused).toContain('"../secret.svg" is outside')
   expect(refused).toContain('https://example.com/a.png')
-  expect(facts.warnings.join()).toContain('The picture "../secret.svg" is not in it')
+  expect(facts.warnings.join()).toContain('Not in it: the picture "../secret.svg"')
   const wider = await own({ what, root: folder })
   expect(wider.facts.warnings.join()).not.toContain('secret.svg')
 })
@@ -151,6 +151,8 @@ test('the page of a clip is shut in: it reaches neither this page nor a file', a
   const text = await Bun.file(SQUARE).text()
   const what = join(folder, 'bad.html')
   const tries = `const tried = []
+    postMessage('mine', '*')
+    globalThis.getComputedStyle = () => ({ backgroundColor: 'url(/-/photograph?width=9&height=9)' })
     try { tried.push(parent.document.title) } catch { tried.push('no parent') }
     fetch('http://localhost/bad.html').then(() => tried.push('fetched'), () => tried.push('no file'))
     globalThis.__draw = () => {
@@ -159,7 +161,7 @@ test('the page of a clip is shut in: it reaches neither this page nor a file', a
       if (tried.join() !== 'no parent,no file') throw new Error(tried.join())
     }`
   writeFileSync(what, text.replace('let start = performance.now()', tries).replace('__draw(0); else', '; else'))
-  await expect(own({ what, rows: [{ at: 0 }], timeout: 60 })).resolves.toBeDefined()
+  expect((await own({ what, rows: [{ at: 0 }] })).facts.console.join()).not.toMatch(/refused|TypeError|photograph/)
   writeFileSync(what, text.replace('stage.innerHTML = texts[frame]', 'throw new Error("no such luck")'))
   await expect(own({ what })).rejects.toThrow('bad.html did not draw second 0: no such luck')
   // Its own policy may be missing: formshot has one before it.
@@ -222,10 +224,45 @@ test('how long it goes on is only said when that is known', async () => {
   expect(await says(animate('dur="2s" begin="-1s" repeatCount="indefinite"'))).toBe(
     '40 x 40, moves in rounds, the longest of 2 s',
   )
+  expect(await says(animate('dur="1s" repeatCount="indefinite" repeatDur="5s"'))).toContain('moves once, until 5 s')
+  expect(await says(animate('dur="1s" repeatCount=" indefinite "'))).toContain('moves in rounds')
   const chained =
     animate('dur="1s"') + '<circle r="9"><animate attributeName="r" to="1" dur="1s" begin="a.end"/></circle>'
   expect(await says(chained)).toContain('for how long is not known')
   await expect(own({ what: svg(chained), clip: { fps: 4 } })).rejects.toThrow('needs the second it goes to')
+})
+
+test('time stands still however it is written, and what is named is waited for', async () => {
+  const beside = join(folder, 'beside')
+  mkdirSync(join(beside, '~'), { recursive: true })
+  writeFileSync(
+    join(beside, 'move.css'),
+    '@keyframes go { to { transform: translateX(20px) } } .go { animation: go 1s linear }',
+  )
+  writeFileSync(join(beside, '~/red.svg'), svg('<rect width="40" height="40" fill="red"/>'))
+  const file = async (name: string, inner: string, more: object = {}) => {
+    writeFileSync(join(beside, name), svg(inner))
+    return own({ what: join(beside, name), ...more })
+  }
+  const styled = '<style>@import url("move.css");</style><rect class="go" width="20" height="40" fill="red"/>'
+  const moved = await file('import.svg', styled, { rows: [{ at: 0.5 }] })
+  expect(moved.facts.scene[0]).toContain('moves once, until 1 s')
+  expect(await colours(moved.png, [5, 5], [25, 5])).toEqual([WHITE, RED])
+
+  const running = `<style>@keyframes go { to { transform: translateX(20px) } }</style>
+    <rect style="animation: go 0.2s linear infinite; animation-play-state: running !important" width="20" height="40"/>`
+  const first = await file('running.svg', running)
+  await Bun.sleep(70)
+  expect(Buffer.from((await file('running.svg', running)).png).equals(Buffer.from(first.png))).toBe(true)
+  const paused = running.replace('running !important', 'paused')
+  expect((await file('paused.svg', paused)).facts.scene[0]).toContain('nothing in it moves')
+
+  const pattern = `<defs><pattern id="p" width="1" height="1"><image href="~/red.svg" width="40" height="40"/></pattern>
+    <image href="~/red.svg"/></defs><rect width="40" height="40" fill="url(#p)"/><image src="none.png"/>
+    <image href="${'../'.repeat(9)}red.svg"/>`
+  const filled = await file('pattern.svg', pattern)
+  expect(await colours(filled.png, [20, 20])).toEqual([RED])
+  expect(filled.facts.console.join()).toContain('is outside')
 })
 
 test('the words: a name that is a video asks for all of it', () => {

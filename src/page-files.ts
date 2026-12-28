@@ -19,9 +19,9 @@ export const FILE = '/-/file'
 export const PHOTOGRAPH = '/-/photograph'
 /**
  * An empty page to put somebody's markup into: the names of files in it are relative to the folder, `../logo.svg` too, which
- * from the page's own address would lose its dots.
+ * from the page's own address would lose its dots. So deep that no name climbs out of it.
  */
-export const EMPTY = `/-/${'-up-/'.repeat(8)}`
+export const EMPTY = `/-/${'~/'.repeat(64)}`
 const LARGEST = 100_000_000
 
 const html = (start: string) =>
@@ -31,8 +31,8 @@ const EMPTY_PAGE = `<!doctype html><meta charset="utf-8"><meta http-equiv="Conte
 
 /** The name as it was written in the empty page, or in any other. */
 function nameIn(path: string): string {
-  const [, ups, rest] = /^\/-\/((?:-up-\/)+)(.*)$/s.exec(path) ?? []
-  return ups === undefined ? path.slice(1) : '../'.repeat((EMPTY.length - 3 - ups.length) / 5) + rest
+  const [, ups, rest] = /^\/-\/((?:~\/){1,64})(.*)$/s.exec(path) ?? []
+  return ups === undefined ? path.slice(1) : '../'.repeat((EMPTY.length - 3 - ups.length) / 2) + rest
 }
 
 /** What the job says about files, as far as a page has to do with it. */
@@ -85,7 +85,8 @@ export class PageFiles {
       return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(await filmScript()) })
     if (url.pathname === PHOTOGRAPH) {
       const [width, height] = ['width', 'height'].map((side) => Number(url.searchParams.get(side)))
-      const png = await this.photograph(route.request().frame(), { width: width!, height: height! })
+      const right = [width, height].every((side) => Number.isInteger(side) && side! > 0 && side! <= 16_384)
+      const png = right && (await this.photograph(route.request().frame(), { width: width!, height: height! }))
       return route.fulfill(png ? { contentType: 'image/png', body: png } : { status: 403, body: '' })
     }
     if (url.pathname === FILE) return this.#file(route, url.searchParams.get('name') ?? '', true)

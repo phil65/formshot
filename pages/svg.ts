@@ -26,10 +26,8 @@ async function ofDrawing(name: string, text: string, host: Host): Promise<Built>
   const { svg, size, ready } = stage.show(root)
   if (!(size.width > 0 && size.height > 0))
     throw new Error(`${name} has no size: write viewBox="0 0 800 600", or a width and a height above 0.`)
+  const lost = (await ready).map((one) => `Not in it: ${cut(one)}. There is no such file here, or it is broken.`)
   const motion = motionOf(svg)
-  const lost = (await ready).map(
-    (one) => `The picture "${cut(one)}" is not in it: there is no such file here, or it is broken.`,
-  )
   const says = [`${pixels(size)}, ${motion?.says ?? 'nothing in it moves'}`, ...contentOf(svg)]
   return {
     ...{ size, says, warnings: [...programsIn(root), ...lost] },
@@ -63,7 +61,7 @@ async function ofClip(name: string, page: ReturnType<typeof clipPage> & object, 
 
 async function taken(stage: Stage, frame: Frame, paper: string, begins = false): Promise<Taken> {
   const picture = await stage.photograph({ ...frame, background: frame.background ?? paper })
-  return { picture, says: begins ? ['this is second 0, and at 1.5 there is another picture'] : [] }
+  return { picture, says: begins ? ['second 0; another one with at (--at 1.5, rows: [{at: 1.5}])'] : [] }
 }
 
 function secondOf({ at = 0, ...others }: Look): number {

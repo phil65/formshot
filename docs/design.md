@@ -185,7 +185,7 @@ A clip of a house is a film in formhouse's own words (`film()`, read by its `rea
   be a second browser with its own mistakes.
 - **How the time is set.** SMIL: `pauseAnimations()` and `setCurrentTime(t)`. CSS: all animations are paused by a stylesheet,
   and their `animation-delay` is moved by `t` in the element's own style. Not `document.getAnimations()`, which does not have the
-  animations of what `<use>` repeats; the copies take the style of their original. Transitions are off. What is paused by the
+  animations of what `<use>` repeats; the copies take the style of their original. Transitions are off, and all of that is there before the SVG is, so the clock never moves anything. What is paused by the
   author stays so.
 - **How long** is read from what is written. A round is the longest one; when all begin anew together is said beside it, since
   it can be eight times as long (3 s and 1.6 s: 24 s). With `begin="a.end"` or `end` it is not known, and that is said.
@@ -197,7 +197,7 @@ A clip of a house is a film in formhouse's own words (`film()`, read by its `rea
 - **formmotion's page draws with its own script**, so that runs, shut in twice: in a frame with `sandbox="allow-scripts"`, which has no
   origin and can't reach formshot's page, and under a policy that formshot puts before the page's own (only the script with its
   nonce, nothing loaded but `data:`). After `__draw(t)` only the text of its `<svg>` comes out, and that is shown like any other SVG, in the
-  frame where nothing runs.
+  frame where nothing runs. The one thing beside it is the colour behind it, and only a colour is taken.
 - **formmotion's sources** are a kind of their own (`pages/formmotion.ts`): bundled with the formmotion of the folder that `--lib` names,
   as formhouse is, so its code runs in the page and not beside formshot. It makes the SVG or the page, and the rest is as above.
   formshot doesn't have it as a dependency, because it isn't on npm.

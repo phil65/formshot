@@ -14,17 +14,10 @@ interface Course {
   endless: boolean
 }
 
-/** At once after the SVG was put into its page: nothing has moved yet. */
+/** Of an SVG that is shown (`svg-stage.ts`), where everything is paused at its beginning. */
 export function motionOf(svg: SVGSVGElement): Motion | undefined {
   const css = cssIn(svg)
   const smil = [...svg.querySelectorAll('animate, animateMotion, animateTransform, animateColor, set')]
-  svg.pauseAnimations()
-  const doc = svg.ownerDocument
-  const still = new (doc.defaultView as unknown as typeof globalThis).CSSStyleSheet()
-  // Also for what begins to move only later, by a change of its class.
-  still.replaceSync('*,*::before,*::after{animation-play-state:paused!important;transition:none!important}')
-  doc.adoptedStyleSheets = [still]
-  for (const animation of doc.getAnimations()) animation.currentTime = 0
   if (!css.length && !smil.length) return undefined
   const courses = [...css.flatMap((one) => one.courses), ...smil.map(courseOf)]
   return {
@@ -46,6 +39,21 @@ interface Moving {
 }
 
 function cssIn(svg: SVGSVGElement): Moving[] {
+  const doc = svg.ownerDocument
+  const still = doc.adoptedStyleSheets
+  // For a moment, in which no time goes by, everything is as its author wrote it: also what is meant to stand still.
+  doc.adoptedStyleSheets = []
+  const all = movingIn(svg)
+  for (const element of [svg, ...svg.querySelectorAll<SVGElement>('*')])
+    if (element.style?.getPropertyPriority('transition-duration'))
+      element.style.setProperty('transition', 'none', 'important')
+  // Nothing an author can write is stronger than this.
+  for (const { element } of all) element.style.setProperty('animation-play-state', 'paused', 'important')
+  doc.adoptedStyleSheets = still
+  return all
+}
+
+function movingIn(svg: SVGSVGElement): Moving[] {
   // A name without @keyframes moves nothing.
   const real = new Set(svg.ownerDocument.getAnimations().map((one) => (one as CSSAnimation).animationName))
   return [svg, ...svg.querySelectorAll<SVGElement>('*')].flatMap((element) => {
@@ -60,6 +68,8 @@ function cssIn(svg: SVGSVGElement): Moving[] {
     const [counts, ways, states] = [
       ...[listed(style.animationIterationCount), listed(style.animationDirection), listed(style.animationPlayState)],
     ] as [string[], string[], string[]]
+    // A paused one has a state of its own to keep, among others that move.
+    if (states.every((state) => state === 'paused')) return []
     return {
       element,
       delays: delays.map((delay, i) => (at: number) => (states[i] === 'paused' ? delay : delay - at)),
@@ -93,10 +103,19 @@ function courseOf(element: Element): Course | undefined {
   const begins = Math.max(...(starts as number[]))
   const once = clockValue(read('dur'))
   if (once === undefined) return element.localName === 'set' ? { begins, takes: 0, endless: false } : undefined
-  const [count, all] = [read('repeatCount'), read('repeatDur')]
-  if (count === 'indefinite' || (all === 'indefinite' && count === null)) return { begins, takes: once, endless: true }
-  const ends = [count === null ? undefined : once * Number(count), clockValue(all)].filter((one) => one !== undefined)
-  return { begins, takes: ends.length ? Math.min(...ends) : once, endless: false }
+  // The shorter of the two counts.
+  const counted = amount(read('repeatCount'), Number)
+  const ends = [counted === undefined ? undefined : counted * once, amount(read('repeatDur'), clockValue)]
+  const known = ends.filter((one) => one !== undefined)
+  const takes = known.length ? Math.min(...known) : once
+  return takes === Infinity ? { begins, takes: once, endless: true } : { begins, takes, endless: false }
+}
+
+/** `indefinite` is without an end; undefined: nothing, or nothing that can be read. */
+function amount(text: string | null, read: (text: string) => number | undefined): number | undefined {
+  if (text?.trim() === 'indefinite') return Infinity
+  const value = text?.trim() ? read(text) : undefined
+  return value !== undefined && value >= 0 ? value : undefined
 }
 
 const short = (seconds: number) => `${Math.round(seconds * 1000) / 1000} s`

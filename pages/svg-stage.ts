@@ -3,7 +3,7 @@ import type { Frame, Host } from '../src/contract.js'
 
 const SVG = 'http://www.w3.org/2000/svg'
 /** `EMPTY` in `src/page-files.ts`. */
-const EMPTY = `/-/${'-up-/'.repeat(8)}`
+const EMPTY = `/-/${'~/'.repeat(64)}`
 
 /** Of a file or a text. What is broken is not drawn: a browser would show half of it. */
 export function svgOf(name: string, text: string): SVGSVGElement {
@@ -27,7 +27,7 @@ export interface Shown {
   svg: SVGSVGElement
   /** Its own, in pixels. */
   size: { width: number; height: number }
-  /** The pictures and fonts in it are loaded; the names of the pictures that can't be. */
+  /** What it names is loaded; what of it can't be. */
   ready: Promise<string[]>
 }
 
@@ -48,24 +48,21 @@ export class Stage {
     const loaded = new Promise((done) => (frame.onload = done))
     document.body.append(frame)
     await loaded
+    const still = new (frame.contentWindow as unknown as typeof globalThis).CSSStyleSheet()
+    // Before anything is in it, so that the clock never gets to move something.
+    still.replaceSync('*,*::before,*::after{animation-play-state:paused!important;transition:none!important}')
+    frame.contentDocument!.adoptedStyleSheets = [still]
     return new Stage(host, frame)
   }
 
-  /** Instead of what was there. */
+  /** Instead of what was there. All of it stands still at second 0. */
   show(root: SVGSVGElement): Shown {
     const doc = this.frame.contentDocument!
     const svg = doc.importNode(root, true)
     // One that waits until somebody scrolls to it would never come.
     for (const picture of svg.querySelectorAll('[loading]')) picture.removeAttribute('loading')
-    const pictures = [...svg.querySelectorAll('image, img')].map(async (picture) => {
-      const name = ['href', 'xlink:href', 'src', 'srcset'].map((one) => picture.getAttribute(one)).find(Boolean)
-      if (!name) return []
-      const how = await new Promise<string>((done) => {
-        for (const end of ['load', 'error']) picture.addEventListener(end, () => done(end), { once: true })
-      })
-      return how === 'load' ? [] : [name]
-    })
     doc.documentElement.replaceWith(svg)
+    svg.pauseAnimations()
     const size = sizeOf(svg)
     if (!svg.hasAttribute('viewBox')) svg.setAttribute('viewBox', `0 0 ${size.width} ${size.height}`)
     // It fills the picture, whatever size that has.
@@ -75,8 +72,7 @@ export class Stage {
       ...['min-width', 'min-height', 'margin'].map((side) => [side, '0'] as const),
     ])
       svg.style.setProperty(name, value, 'important')
-    const ready = Promise.all([...pictures, doc.fonts.ready.then(() => [])])
-    return { svg, size, ready: ready.then((lost) => lost.flat()) }
+    return { svg, size, ready: loaded(svg) }
   }
 
   async photograph({
@@ -84,11 +80,65 @@ export class Stage {
     height,
     background,
   }: Pick<Frame, 'width' | 'height' | 'background'>): Promise<ImageBitmap> {
-    Object.assign(this.frame.style, { width: `${width}px`, height: `${height}px`, background })
+    // Only a colour: a clip's page says what is behind it, and a picture there would be loaded by this page.
+    Object.assign(this.frame.style, { width: `${width}px`, height: `${height}px`, backgroundColor: background })
     const picture = await this.host.photograph({ width, height })
     // Those of a long clip are more than a browser clears away in time.
     this.#last?.close()
     return (this.#last = picture)
+  }
+}
+
+const HTML = 'http://www.w3.org/1999/xhtml'
+const IMPORT = 3
+
+/** Waits for the stylesheets, pictures and fonts of an SVG, and says which there are not. */
+async function loaded(svg: SVGSVGElement): Promise<string[]> {
+  const doc = svg.ownerDocument
+  await Promise.all([...svg.querySelectorAll<HTMLLinkElement>('link[rel~=stylesheet][href]')].map(linked))
+  for (const sheet of doc.styleSheets) await imported(sheet)
+  const pictures = [...svg.querySelectorAll('image, feImage, img')].map(async (element) => {
+    const html = element.namespaceURI === HTML
+    const name = element.getAttribute(html ? 'src' : 'href') ?? element.getAttribute(html ? 'srcset' : 'xlink:href')
+    if (!name || name.startsWith('#')) return []
+    // Not every element of an SVG tells when its picture is there. A second one of the same tells it.
+    const picture = html ? (element as HTMLImageElement) : Object.assign(doc.createElement('img'), { src: name })
+    return picture.decode().then(
+      () => [],
+      () => [`the picture "${name}"`],
+    )
+  })
+  const fonts = [...doc.fonts].map((font) =>
+    font.load().then(
+      () => [],
+      () => [`the font ${font.family}`],
+    ),
+  )
+  return (await Promise.all([...pictures, ...fonts])).flat()
+}
+
+const linked = (link: HTMLLinkElement) =>
+  link.namespaceURI !== HTML || link.sheet
+    ? undefined
+    : new Promise<void>((done) => {
+        for (const end of ['load', 'error']) link.addEventListener(end, () => done(), { once: true })
+      })
+
+/** What a stylesheet imports. An SVG's <style> only tells when that fails, so it is asked again and again. */
+async function imported(sheet: CSSStyleSheet): Promise<void> {
+  let rules: CSSRule[]
+  try {
+    rules = [...sheet.cssRules]
+  } catch {
+    // From elsewhere, so it was refused.
+    return
+  }
+  for (const rule of rules) {
+    if (rule.type !== IMPORT) continue
+    const from = rule as CSSImportRule & { supportsText?: string | null }
+    if (from.supportsText && !CSS.supports(from.supportsText)) continue
+    while (!from.styleSheet) await new Promise((done) => setTimeout(done, 5))
+    await imported(from.styleSheet)
   }
 }
 

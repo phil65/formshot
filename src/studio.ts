@@ -2,6 +2,7 @@
 import { type Opened, openBrowser } from './browser.js'
 import { type Bundle, Bundles } from './bundle.js'
 import { type ClipPlan, type End, endOf, planClip, secondOf, spanOf, timeFor } from './clip.js'
+import { kindNamed } from './kinds.js'
 import { deadline, Late, Queue, until } from './queue.js'
 import { fitted, looksOf, planSheet, rowsOf } from './sheet.js'
 import { type Film, Gone, PageError, Scene } from './scene.js'
@@ -280,9 +281,12 @@ function refuseViews({ name, views, rows }: Job): void {
 }
 
 /** A clip asks for a second each time, and a page that can't be asked for one would stand still in it. */
-function refuseStill({ name, own }: Job, { summary }: Scene): void {
+function refuseStill({ name, own, kind }: Job, { summary }: Scene): void {
   if (summary.moves) return
-  if (own) throw new ShotError(`Nothing moves in ${name}, so there is no clip of it: ask for a picture.`)
+  if (own)
+    throw new ShotError(
+      `Nothing moves in ${name}, so there is no clip of it: ask for a picture${kindNamed(kind)?.films ? ', or for a film (--film tour.film.yaml)' : ''}.`,
+    )
   throw new ShotError(
     summary.looks
       ? `${name} doesn't say that it can move: its build has to return \`moves: true\`, and its look has to draw the second it gets as \`at\` (docs/design.md, "The page contract").`
