@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { forModel } from '../src/for-model.js'
-import { startMcpServer } from '../src/mcp.js'
+import { handleRequest, startMcpServer } from '../src/mcp.js'
 import { Queue } from '../src/queue.js'
 import { ROOT } from '../src/root.js'
 import { KEPT, temporaryClip } from '../src/temporary.js'
@@ -69,6 +69,21 @@ test('every request gets an answer, whatever its params are', async () => {
   expect(of(1)!.result).toEqual({})
   expect(of(2)!.error!.code).toBe(-32602)
   expect(JSON.stringify(of(3)!.result)).toContain('longest is the long side in pixels')
+})
+
+test('the newest revision gets results that say how to read them, and a discovery that says how long it holds', async () => {
+  const newest = { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } }
+  const resultOf = async (method: string, params: Record<string, unknown>) =>
+    (await handleRequest({ jsonrpc: '2.0', id: 1, method, params }))!.result as Record<string, unknown>
+  // What the Rust SDK (Codex) requires of a discovery: without any of these three it drops the server without a word.
+  expect(await resultOf('server/discover', newest)).toMatchObject({
+    ...{ resultType: 'complete', supportedVersions: ['2026-07-28'], capabilities: { tools: {} } },
+    ...{ ttlMs: 0, cacheScope: 'private' },
+  })
+  expect((await resultOf('tools/list', newest)).resultType).toBe('complete')
+  // The revisions that begin with initialize have no such field.
+  expect(await resultOf('initialize', { protocolVersion: '2025-06-18' })).not.toHaveProperty('resultType')
+  expect(await resultOf('tools/list', {})).not.toHaveProperty('resultType')
 })
 
 test('a large answer arrives whole, also when it is read slowly', async () => {

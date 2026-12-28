@@ -178,7 +178,6 @@ export async function handleRequest(
   signal?: AbortSignal,
 ): Promise<JsonRpcResponse | null> {
   if (id === undefined) return null
-  const answer = (result: unknown): JsonRpcResponse => ({ jsonrpc: '2.0', id, result })
   const wrong = (code: number, message: string, data?: unknown): JsonRpcResponse => ({
     ...{ jsonrpc: '2.0', id },
     error: { code, message, ...(data !== undefined && { data }) },
@@ -193,10 +192,20 @@ export async function handleRequest(
       requested: asked,
     })
   }
+  // In the newest revision every result says how it is to be read. Clients that check (Codex, through the Rust SDK)
+  // drop a server whose discovery lacks that, or how long it holds and for whom, without a word.
+  const newest = asked === NEWEST || method === 'server/discover'
+  const answer = (result: object): JsonRpcResponse => ({
+    ...{ jsonrpc: '2.0', id },
+    result: newest ? { resultType: 'complete', ...result } : result,
+  })
   const server = { name: 'formshot', version: VERSION }
   switch (method) {
     case 'server/discover':
-      return answer({ supportedVersions: [NEWEST], capabilities: { tools: {} }, _meta: { [META_SERVER]: server } })
+      return answer({
+        ...{ supportedVersions: [NEWEST], capabilities: { tools: {} } },
+        ...{ ttlMs: 0, cacheScope: 'private', _meta: { [META_SERVER]: server } },
+      })
     case 'initialize': {
       const version = String(params.protocolVersion)
       return answer({

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Codex sees the MCP tool: a discovery (`server/discover`, MCP 2026-07-28) now says `resultType`, `ttlMs` and `cacheScope`,
+  which Codex's client requires; without them it dropped the server without a word.
 - The project begins: `formshot villa.house.json --view south-east,ground -o villa.png` draws a house (formhouse), one or
   several people (formfolk), or a page of code, on the graphics card when there is one, and says what is in the picture.
 - Several views and rows (poses, faces, seconds) come as one sheet.
