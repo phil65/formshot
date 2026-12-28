@@ -71,11 +71,12 @@ function wantedKind(word: string, cwd: string): Kind {
 const shortName = (path: string) => basename(path).replace(/(\.(house|person))?\.[^.]+$/i, '')
 
 function nameOf(given: Given[], kind: Kind): string {
-  return given.map(({ path, data }) => {
+  const names = given.map(({ path, data }) => {
     if (path) return shortName(path)
     const name = isRecord(data) && data.name
     return typeof name === 'string' && name ? name : kind.name
-  })[0]!
+  })
+  return names.length > 3 ? `${names[0]} and ${names.length - 1} more` : names.join(', ')
 }
 
 function lookList(value: unknown, field: string): Look[] | undefined {
