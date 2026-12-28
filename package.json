@@ -46,7 +46,7 @@
   },
   "dependencies": {
     "formfolk": "^0.3.0",
-    "formhouse": "^0.12.0",
+    "formhouse": "^0.13.0",
     "mediabunny": "^1.66.8",
     "playwright-core": "^1.66.1",
     "three": "^0.188.0",
