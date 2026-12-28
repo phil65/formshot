@@ -1,7 +1,4 @@
 /** The MCP server (`formshot mcp`): one tool, JSON-RPC 2.0 in lines over stdio. The daemon does the work. */
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { factsText } from './facts.js'
 import { forModel, LONGEST, longestIn } from './for-model.js'
 import { CLIP_GUIDE, ROWS_GUIDE, VIEWS_GUIDE } from './guide.js'
@@ -10,7 +7,8 @@ import { until } from './queue.js'
 import { VERSION } from './root.js'
 import { shoot } from './shoot.js'
 import { messageOf, ShotError } from './shot-error.js'
-import type { Facts, Request } from './types.js'
+import { KEPT, temporaryClip } from './temporary.js'
+import type { Request } from './types.js'
 import { clipFor, write, type Written } from './video.js'
 
 /** Stateless: the version travels with every request. */
@@ -119,8 +117,7 @@ ${CLIP_GUIDE}`,
       ),
       save: {
         ...words,
-        description:
-          'Also writes the picture to this path, as PNG and in full size. For a clip the path of the video, .mp4 or .webm; without it that is a temporary file, which the text names.',
+        description: `Also writes the picture to this path, as PNG and in full size. For a clip the path of the video, .mp4 or .webm; without it that is a temporary file, which the text names: only the last ${KEPT} stay, and none when this server ends.`,
       },
     },
     required: ['what'],
@@ -132,9 +129,6 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const failed = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true })
-
-/** Where a clip goes that nobody named a file for: a video can only be answered as a path. */
-const temporary = ({ clip }: Facts) => join(mkdtempSync(join(tmpdir(), 'formshot-')), `clip.${clip!.format}`)
 
 function filesText(files: Written | undefined, whole: boolean): string[] {
   if (!files) return []
@@ -153,14 +147,17 @@ export async function callTool(name: string, args: Record<string, unknown>, sign
     const request = given as unknown as Request
     const clip = isRecord(request.clip) || !request.clip ? clipFor(save, request.clip) : request.clip
     const shot = await shoot({ ...request, ...(clip && { clip }) }, { daemon: true, ...(signal && { signal }) })
+    // Whoever has cancelled doesn't expect files any more.
+    signal?.throwIfAborted()
     const { png, facts } = shot
-    const to = save ?? (facts.clip && temporary(facts))
+    const to = save ?? (facts.clip && temporaryClip(facts.clip.format))
     const files = to === undefined ? undefined : write(to, shot)
     const { bytes, mimeType, width, height } = await forModel(png, facts, most)
     const whole = width === facts.width && mimeType === 'image/png'
     const sent = whole ? '' : `sent as ${mimeType === 'image/png' ? 'PNG' : 'JPEG'}, ${width} x ${height}`
     const text = [
       ...filesText(files, whole),
+      files?.stills && save === undefined ? 'Both are temporary: save: PATH.mp4 keeps them.' : '',
       factsText(facts),
       sent && !files ? `${sent}; save: PATH writes it whole` : sent,
     ]

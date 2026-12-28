@@ -1,10 +1,12 @@
 /** What needs no browser: the queue, what an MCP client is sent, and how it gets there. */
 import { expect, test } from 'bun:test'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { forModel } from '../src/for-model.js'
 import { startMcpServer } from '../src/mcp.js'
 import { Queue } from '../src/queue.js'
 import { ROOT } from '../src/root.js'
+import { KEPT, temporaryClip } from '../src/temporary.js'
 
 test('a job that is cancelled leaves the queue at once', async () => {
   const queue = new Queue(1)
@@ -79,4 +81,13 @@ test('a large answer arrives whole, also when it is read slowly', async () => {
     bytes += chunk.length
   }
   expect(bytes).toBe(3_000_000)
+})
+
+test('only the last temporary clips stay', () => {
+  const paths = Array.from({ length: KEPT + 2 }, () => {
+    const path = temporaryClip('webm')
+    writeFileSync(path, '')
+    return path
+  })
+  expect(paths.map((path) => existsSync(path))).toEqual(paths.map((_, i) => i >= 2))
 })

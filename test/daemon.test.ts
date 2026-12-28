@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { lstatSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { answering, askDaemon, readRequest, startDaemon, stopDaemon } from '../src/index.js'
 import { CLI, VERSION } from '../src/root.js'
 import { anna, patient, SMALL, sizeOf } from './studio.js'
@@ -78,13 +78,14 @@ test('the MCP server gives the picture and the facts', async () => {
   const clip = { to: 0.5, fps: 4, format: 'webm' }
   const walk = { what: person, rows: [{ orders: [{ go: { to: [0, 0, 3] } }] }], clip, options: { body: 'coarse' } }
   send(5, 'tools/call', { name: 'take_picture', arguments: { ...SMALL, ...walk } })
+  send(6, 'tools/call', { name: 'take_picture', arguments: { ...SMALL, ...walk, save: 'walk.webm' } })
   child.stdin.end()
   const answers = (await textOf(child.stdout))
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line))
   const result = (id: number) => answers.find((one) => one.id === id).result
-  expect(answers).toHaveLength(5)
+  expect(answers).toHaveLength(6)
   expect(result(1)).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'formshot' } })
   expect(result(2).tools).toHaveLength(1)
   const [image, text] = result(3).content
@@ -101,8 +102,12 @@ test('the MCP server gives the picture and the facts', async () => {
   expect(sizeOf(Buffer.from(stills.data, 'base64'))).toEqual([320, 142])
   const video = /^(\S+\.webm) is the video$/m.exec(paths.text)![1]!
   expect(paths.text).toContain(`${video.replace('.webm', '.stills.png')} has its stills`)
+  // Without a name of one's own it is gone with the server.
+  expect(paths.text).toContain('Both are temporary')
+  expect(existsSync(dirname(video))).toBe(false)
+  expect(result(6).content[1].text).not.toContain('temporary')
   // The mark of its container.
-  expect(Buffer.from(await Bun.file(video).bytes()).readUInt32BE(0)).toBe(0x1a45dfa3)
+  expect(Buffer.from(await Bun.file(join(folder, 'walk.webm')).bytes()).readUInt32BE(0)).toBe(0x1a45dfa3)
 })
 
 test('it leaves nothing behind, and one that was killed is replaced by one', async () => {

@@ -33,6 +33,7 @@ async function draw(args: string[]): Promise<void> {
     )
   }
   const shot = await shoot(request, { daemon, signal: stopped.signal })
+  stopped.signal.throwIfAborted()
   const { facts } = shot
   const { path, stills } = write(out ?? `${plain(name)}.${facts.clip?.format ?? 'png'}`, shot)
   if (json) return print(JSON.stringify({ path, stills, ...facts }, null, 2))
