@@ -1,0 +1,106 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test'
+import { lstatSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { answering, askDaemon, readRequest, startDaemon, stopDaemon } from '../src/index.js'
+import { CLI, VERSION } from '../src/root.js'
+import { anna, patient, SMALL, sizeOf } from './studio.js'
+
+patient()
+// A folder of its own: whatever daemon this computer has is left alone.
+const folder = mkdtempSync(join(tmpdir(), 'formshot-'))
+const before = process.env.FORMSHOT_DIR
+beforeAll(() => void (process.env.FORMSHOT_DIR = folder))
+afterAll(async () => {
+  await stopDaemon()
+  if (before === undefined) delete process.env.FORMSHOT_DIR
+  else process.env.FORMSHOT_DIR = before
+})
+const person = join(folder, 'anna.person.yaml')
+writeFileSync(person, anna)
+
+const textOf = (stream: ReadableStream<Uint8Array>) => new Response(stream).text()
+const run = async (...args: string[]) => {
+  const child = Bun.spawn([process.execPath, CLI, ...args], {
+    cwd: folder,
+    env: process.env,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  })
+  const [out, err, code] = await Promise.all([textOf(child.stdout), textOf(child.stderr), child.exited])
+  return { out, err, code }
+}
+const FLAGS = ['--software', '--size', '160x120', '--body', 'coarse', '--timeout', '150']
+
+test('the first who asks starts it, everybody has the same one, and a second look skips the build', async () => {
+  expect((await run('daemon', 'status')).out).toContain('No daemon runs')
+  const [one, two] = await Promise.all([run(person, ...FLAGS), run(person, ...FLAGS, '--view', 'face', '-o', 'b.png')])
+  expect([one.err, two.err, one.code, two.code]).toEqual(['', '', 0, 0])
+  expect(one.out.split('\n')[0]).toBe(join(folder, 'anna.png'))
+  expect(sizeOf(await Bun.file(join(folder, 'b.png')).bytes())).toEqual([160, 120])
+
+  const status = (await answering())!
+  expect(status).toMatchObject({ version: VERSION, scenes: 1, browsers: 1 })
+  const job = readRequest({ ...SMALL, what: person, options: { body: 'coarse' }, views: ['bust'] })
+  const { facts } = await askDaemon(job)
+  expect(facts.kept).toBe(true)
+  expect(facts.seconds.build).toBeUndefined()
+  // Another one gives way.
+  expect(await startDaemon()).toBeUndefined()
+  expect((await answering())!.pid).toBe(status.pid)
+  expect(lstatSync(join(folder, `${VERSION}.sock`)).mode & 0o777).toBe(0o600)
+})
+
+test('what is wrong comes back as it is, with a code', async () => {
+  const { err, code } = await run(person, ...FLAGS, '--view', 'nose')
+  expect(err).toStartWith('There is no view "nose"')
+  expect(code).toBe(1)
+})
+
+test('the MCP server gives the picture and the facts', async () => {
+  const child = Bun.spawn([process.execPath, CLI, 'mcp'], {
+    cwd: folder,
+    env: process.env,
+    stdin: 'pipe',
+    stdout: 'pipe',
+  })
+  const call = { name: 'take_picture', arguments: { ...SMALL, what: person, options: { body: 'coarse' } } }
+  const send = (id: number | undefined, method: string, params: object) =>
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`)
+  send(1, 'initialize', { protocolVersion: '2025-06-18' })
+  send(undefined, 'notifications/initialized', {})
+  send(2, 'tools/list', {})
+  send(3, 'tools/call', call)
+  send(4, 'tools/call', { name: 'take_picture', arguments: { what: 'nothing.yaml' } })
+  child.stdin.end()
+  const answers = (await textOf(child.stdout))
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line))
+  const result = (id: number) => answers.find((one) => one.id === id).result
+  expect(answers).toHaveLength(4)
+  expect(result(1)).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'formshot' } })
+  expect(result(2).tools).toHaveLength(1)
+  const [image, text] = result(3).content
+  expect(image).toMatchObject({ type: 'image', mimeType: 'image/png' })
+  expect(sizeOf(Buffer.from(image.data, 'base64'))).toEqual([160, 120])
+  expect(text.text).toContain('scene was there')
+  expect(result(4)).toMatchObject({ isError: true })
+})
+
+test('it leaves nothing behind, and one that was killed is replaced', async () => {
+  const { pid } = (await stopDaemon())!
+  expect(readdirSync(folder).filter((name) => name.includes('.sock'))).toEqual([])
+  expect(() => process.kill(pid, 0)).toThrow()
+
+  const child = Bun.spawn([process.execPath, CLI, 'daemon', 'run'], { env: process.env, stdout: 'ignore' })
+  while (!(await answering())) await Bun.sleep(20)
+  child.kill('SIGKILL')
+  await child.exited
+  expect(readdirSync(folder)).toContain(`${VERSION}.sock`)
+  // The minutes without work after which it ends by itself.
+  const next = (await startDaemon({ idle: 0.01 }))!
+  expect((await answering())!.pid).toBe(process.pid)
+  await next.ended
+  expect(await answering()).toBeUndefined()
+})
