@@ -11,8 +11,13 @@ export class NoDaemon extends Error {
   override name = 'NoDaemon'
 }
 
+/** A bug in the daemon: its log has more. Another try would end the same way. */
+class DaemonFault extends Error {
+  override name = 'DaemonFault'
+}
+
 /** Milliseconds for it to begin listening; its browser comes with the first job. */
-const START = 10_000
+const START = 12_000
 
 /** The daemon at this socket, when one answers. */
 export async function answering(socket = socketPath()): Promise<Status | undefined> {
@@ -45,7 +50,8 @@ export async function stopDaemon(): Promise<Status | undefined> {
 }
 
 async function launchDaemon(socket: string): Promise<void> {
-  const log = openSync(logPath(), 'w', 0o600)
+  // Several may start one at once, and only one of those stays: nobody empties the log of the others.
+  const log = openSync(logPath(), 'a', 0o600)
   // A group of its own: it stays when the shell of whoever came first is ended.
   const child = Bun.spawn([process.execPath, CLI, 'daemon', 'run'], {
     ...{ cwd: '/', detached: true, stdin: 'ignore', stdout: log, stderr: log },
@@ -71,6 +77,9 @@ async function post(job: Job, socket: string, signal?: AbortSignal): Promise<Sho
     ...(signal && { signal }),
   })
   const said = (await answer.json()) as Answer
+  // About to end.
+  if (answer.status === 503) throw new Error('error' in said ? said.error : '')
+  if ('error' in said && answer.status === 500) throw new DaemonFault(`${said.error} (${logPath()} has more)`)
   if ('error' in said) throw new ShotError(said.error)
   return { png: Buffer.from(said.png, 'base64'), facts: said.facts }
 }
@@ -87,7 +96,7 @@ export async function askDaemon(job: Job, signal?: AbortSignal): Promise<Shot> {
     try {
       return await post(job, socket, signal)
     } catch (error) {
-      if (error instanceof ShotError || signal?.aborted) throw error
+      if (error instanceof ShotError || error instanceof DaemonFault || signal?.aborted) throw error
       // None there, or it ended in this moment.
       if (tries === 2) throw new NoDaemon(`the daemon ended while it was drawing (${logPath()} may say why)`)
       await launchDaemon(socket)

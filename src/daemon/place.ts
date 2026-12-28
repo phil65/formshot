@@ -5,8 +5,10 @@ import { join } from 'node:path'
 import { VERSION } from '../root.js'
 import { ShotError } from '../shot-error.js'
 
-/** What a socket's path may be long at most, on every system. */
-const LONGEST = 100
+/** What a socket's path may be long at most: 103 bytes on macOS, a few more on Linux. */
+const LONGEST = 103
+/** After the name of a socket that is listened at already, but not yet known to anybody. */
+export const NEW = '.new'
 
 function folder(): string {
   const { XDG_RUNTIME_DIR, FORMSHOT_DIR } = process.env
@@ -30,9 +32,11 @@ export function ownFolder(): string {
 /** Each version has its own daemon: an old one that still runs doesn't understand a new client. */
 export function socketPath(): string {
   const path = join(ownFolder(), `${VERSION}.sock`)
-  if (Buffer.byteLength(path) > LONGEST)
+  if (Buffer.byteLength(path + NEW) > LONGEST)
     throw new ShotError(`${path} is too long for a socket: set FORMSHOT_DIR to a shorter one.`)
   return path
 }
 
 export const logPath = (): string => join(ownFolder(), `${VERSION}.log`)
+
+export const lockPath = (): string => join(ownFolder(), `${VERSION}.lock`)

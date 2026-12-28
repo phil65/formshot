@@ -1,15 +1,20 @@
 /** The daemon: one process with one browser for everybody who asks, over a Unix socket. */
-import { chmodSync, linkSync, lstatSync, unlinkSync } from 'node:fs'
+import { renameSync, rmSync, statSync, truncateSync } from 'node:fs'
 import { VERSION } from '../root.js'
 import { messageOf, ShotError } from '../shot-error.js'
-import { Studio } from '../studio.js'
+import { Studio, StudioClosed } from '../studio.js'
 import type { Job } from '../types.js'
 import { answering } from './client.js'
-import { socketPath } from './place.js'
+import { takeLock } from './lock.js'
+import { logPath, NEW, socketPath } from './place.js'
 import type { Answer, Status } from './protocol.js'
 
 /** Minutes without work after which it ends. */
 const IDLE = 10
+/** Milliseconds to wait for one that is about to begin, or to end. */
+const PATIENCE = 8000
+/** Bytes of the log that are kept until the next start. */
+const LONGEST_LOG = 1_000_000
 
 export interface Daemon {
   socket: string
@@ -21,15 +26,38 @@ export interface Daemon {
 /** Undefined: one is there already. */
 export async function startDaemon({ idle = IDLE }: { idle?: number } = {}): Promise<Daemon | undefined> {
   const socket = socketPath()
-  if (await answering(socket)) return undefined
+  const unlock = await alone(socket)
+  if (!unlock) return undefined
+  try {
+    return listen(socket, idle, unlock)
+  } catch (error) {
+    unlock()
+    throw error
+  }
+}
+
+/** The lock, which only one daemon has; undefined when that one answers. */
+async function alone(socket: string): Promise<(() => void) | undefined> {
+  for (const began = Date.now(); ; await Bun.sleep(50)) {
+    const unlock = takeLock()
+    if (unlock) return unlock
+    if (await answering(socket)) return undefined
+    if (Date.now() > began + PATIENCE) throw new ShotError(`Another daemon has ${socket}, but does not answer.`)
+  }
+}
+
+/** With the lock: whatever is there of a socket was left behind by one that was killed. */
+function listen(socket: string, idle: number, unlock: () => void): Daemon {
   const studio = new Studio()
   const began = Date.now()
   let timer: Timer | undefined
   let jobs = 0
+  let stopping: Promise<void> | undefined
   const { promise: ended, resolve: end } = Promise.withResolvers<void>()
 
   const rest = () => {
     clearTimeout(timer)
+    if (stopping) return
     timer = setTimeout(() => void stop(), idle * 60_000)
   }
   const shoot = async (request: Request): Promise<Response> => {
@@ -39,7 +67,10 @@ export async function startDaemon({ idle = IDLE }: { idle?: number } = {}): Prom
       const { png, facts } = await studio.shoot((await request.json()) as Job, request.signal)
       return Response.json({ png: Buffer.from(png).toString('base64'), facts } satisfies Answer)
     } catch (error) {
-      if (!(error instanceof ShotError)) console.error(error)
+      // The client asks the next one.
+      if (error instanceof StudioClosed)
+        return Response.json({ error: error.message } satisfies Answer, { status: 503 })
+      if (!(error instanceof ShotError) && !request.signal.aborted) console.error(error)
       return Response.json({ error: messageOf(error) } satisfies Answer, {
         status: error instanceof ShotError ? 422 : 500,
       })
@@ -52,72 +83,53 @@ export async function startDaemon({ idle = IDLE }: { idle?: number } = {}): Prom
     return { name: 'formshot', version: VERSION, pid: process.pid, seconds, ...studio.state }
   }
 
-  // It listens under a name of its own first: the one everybody knows appears at once, whole, and only one can have it.
-  const mine = `${socket}.${process.pid}`
-  remove(mine)
-  const server = Bun.serve({
-    unix: mine,
-    // A job says itself how long it may take.
-    idleTimeout: 0,
-    maxRequestBodySize: 200_000_000,
-    routes: {
-      '/': { GET: () => Response.json(status()) },
-      '/shoot': { POST: shoot },
-      '/stop': {
-        POST: () => {
-          setTimeout(() => void stop(), 10)
-          return Response.json(status())
+  // Under another name first: the one everybody knows appears at once, when it is listened at and nobody else can open it.
+  const early = socket + NEW
+  rmSync(early, { force: true })
+  const mask = process.umask(0o177)
+  let server
+  try {
+    server = Bun.serve({
+      ...{ unix: early, maxRequestBodySize: 200_000_000 },
+      // A job says itself how long it may take.
+      idleTimeout: 0,
+      routes: {
+        '/': { GET: () => Response.json(status()) },
+        '/shoot': { POST: shoot },
+        '/stop': {
+          POST: () => {
+            setTimeout(() => void stop(), 10)
+            return Response.json(status())
+          },
         },
       },
-    },
-    fetch: () =>
-      Response.json({ error: 'There are GET /, POST /shoot and POST /stop.' } satisfies Answer, { status: 404 }),
-  })
-  chmodSync(mine, 0o600)
-  const inode = lstatSync(mine).ino
-
-  let stopping: Promise<void> | undefined
+      fetch: () =>
+        Response.json({ error: 'There are GET /, POST /shoot and POST /stop.' } satisfies Answer, { status: 404 }),
+    })
+  } finally {
+    process.umask(mask)
+  }
   const stop = (): Promise<void> => {
     stopping ??= (async () => {
       clearTimeout(timer)
-      // Only its own: another daemon may have taken the name since.
-      if (lstatSync(socket, { throwIfNoEntry: false })?.ino === inode) remove(socket)
+      rmSync(socket, { force: true })
+      const closed = studio.close()
       await server.stop(true)
-      remove(mine)
-      await studio.close()
+      rmSync(early, { force: true })
+      // The next one can begin while this one closes its browser.
+      unlock()
+      await closed
       end()
     })()
     return stopping
   }
-  if (!(await take(mine, socket))) {
-    await stop()
-    return undefined
+  try {
+    renameSync(early, socket)
+  } catch (error) {
+    void server.stop(true)
+    throw error
   }
-  remove(mine)
+  if ((statSync(logPath(), { throwIfNoEntry: false })?.size ?? 0) > LONGEST_LOG) truncateSync(logPath())
   rest()
   return { socket, stop, ended }
-}
-
-/** Gives the socket its known name; false when a daemon that answers has it. */
-async function take(mine: string, socket: string): Promise<boolean> {
-  for (let tries = 0; tries < 5; tries++) {
-    try {
-      linkSync(mine, socket)
-      return true
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
-      if (await answering(socket)) return false
-      // Left behind by one that was killed.
-      remove(socket)
-    }
-  }
-  return false
-}
-
-function remove(path: string): void {
-  try {
-    unlinkSync(path)
-  } catch {
-    // It is not there.
-  }
 }
