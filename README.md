@@ -78,7 +78,7 @@ stills at 0.00, 0.42, 0.83, 1.25, 1.71, 2.13, 2.54, 2.96 s
 Look at the video if you can see one, else at the stills: up to eight frames, evenly spaced, each with its second. For a single
 moment `--at 1.25` is cheaper. Every frame is drawn for its second and not filmed, so a slow computer gives the same clip.
 
-- **People** need `--order`; the camera goes along with them. Several are beside each other: `formshot anna.person.yaml
+- **People** need `--order`; the camera goes along with them. A row without orders just stands beside them. Several are beside each other: `formshot anna.person.yaml
   bruno.person.yaml --order … --clip 0..3`. Several views are in the same video, too.
 - **A page** has to `export const build`, whose answer says `moves: true`; its `look` gets the second as `at`
   ([docs/design.md](docs/design.md), "A page that moves").
@@ -109,7 +109,8 @@ start, the bundle and the build. It is for this user only and ends after ten min
 
 `formshot mcp` is a server over stdio with one tool, `take_picture`: the picture and the facts. The picture is made for a
 model: at most 1568 pixels on its long side (`longest`), and JPEG where a PNG would be large. `save` writes the whole one as
-PNG. With `clip: {to: 3}` the picture is the stills, and the text has the path of the video: `save`, or a temporary file.
+PNG. With `clip: {to: 3}` the picture is the stills, and the text has the path of the video: `save`, or a
+temporary file. Of those the last ten stay, until the server ends.
 
 ```json
 { "mcpServers": { "formshot": { "command": "bunx", "args": ["formshot", "mcp"] } } }

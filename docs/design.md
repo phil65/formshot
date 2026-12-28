@@ -45,7 +45,9 @@ export const build = async (input, host) => {        // once for each input
   with their stack, and the scene is thrown away.
 - An entry **without** `build` just draws and sets `window.ready = true`. It is photographed as it is and has no views.
 - **A page that moves** says `moves: true` beside its `look`, and `look` then gets the second to show as `at`. In a clip `frame.clip.looks`
-  has this same picture in all frames, so a camera can go along evenly; `frame.all` has all pictures of all frames, for one scale.
+  has this same picture in all frames (`at` says which one is meant), so a camera can go along evenly; `frame.all` has all pictures
+  of all frames, for one scale. An entry that prepares all of them before the first (people are posed) lets go in between and ends
+  with `frame.clip.signal`. Every frame begins on clean paper: a picture may be clear in places.
   What a page draws by `requestAnimationFrame` or a clock can't be asked for its seconds, so it has no clips, and neither has a
   page without `build`.
 
@@ -130,6 +132,8 @@ clip is a path and a sheet of stills.
   has not; WebM has VP9, which both have. The name of the file chooses. Without one it is MP4 where that is possible.
 - The encoder is not in the bundle of a page but a script of its own, so a picture pays nothing for it, and a scene that was built
   for a picture is there for a clip.
+- Over MCP a clip without `save` is a temporary file: one folder for each server with the last ten, removed when it ends. A server that
+  is killed leaves its folder to the system.
 - The video stays in the page and is fetched in pieces of 4 MB. A page without a network has no other way out, and it is
   a few milliseconds.
 - **Bounds**: 3600 frames, and two billion pixels in all of them. That is 32 seconds of 1920 x 1080 at 30 a second; more is a film and not a
