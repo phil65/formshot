@@ -156,6 +156,9 @@ test('the words of a clip, and the name that says its format', () => {
   expect(clip('--clip', '3')).toEqual({ from: 0, to: 3, fps: 24 })
   const across = (...words: string[]) => readWords(['a.yaml', 'b.yaml', '--clip', '3', ...words]).request.across
   expect([across(), across('--across'), across('--no-across')]).toEqual([undefined, true, false])
+  const words = (...flags: string[]) => readWords(['tour.film.yaml', ...flags]).request.words
+  expect([words(), words('--no-words')]).toEqual([undefined, false])
+  expect(readRequest({ what: '{}', kind: 'person', words: false }).words).toBe(false)
   expect(() => clip('--clip', '0..3', '-o', 'a.png')).toThrow('.mp4 (H.264) or .webm (VP9)')
   expect(() => clip('-o', 'a.mp4')).toThrow('--clip 0..3')
   expect(() => clip('--fps', '12')).toThrow('--clip 0..3 --fps 12')

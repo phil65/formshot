@@ -13,7 +13,7 @@ second to show ({orders: [{go: {to: [0, 0, 3]}}], at: 1.5}).`
 export const FILM_GUIDE = `A film of a house: a file ({version: 1, show: villa.house.json, size: [1280, 720], in: 1, out: 1, shots: [{keys: […]}], things:
 […]}), its text or its data, or only the keys of one shot: [{focus: house, from: south-west}, {orbit: 180, seconds: 8}]. A key says where
 the camera is (at: [x, y, z] or a room or door; or focus: id with from: south, height; or orbit: degrees), what it looks at (look: id or ahead),
-seconds to get there, hold, lens, say: words on the picture. A shot begins with a cut, blend: 1 or fade: 1. Things change meanwhile:
+seconds to get there, hold, lens, say: words on the picture (words: false leaves them out). A shot begins with a cut, blend: 1 or fade: 1. Things change meanwhile:
 {what: roof, shot: 2, after: 1, seconds: 2, to: {opacity: 0, up: 2}}, {what: scene, keys: [{sun: {month: 6, hour: 9}}, {sun: {month: 6, hour: 21},
 seconds: 8}]}. Metres; x east, y north, z up. Doors open for the camera; through a wall it goes only by mistake, and the facts say where.
 All of it is a clip (clip takes a part of it); with at it is a picture of single seconds. Its stills are its keys.`
@@ -50,6 +50,7 @@ people (formfolk), or a file of code; as a file, or as the text itself in braces
                       walk.webm (VP9), and beside it walk.stills.png, up to eight frames with their seconds; --fps 24
   --background COLOR  behind people
   --labels, --no-labels   what each picture shows, written under it (default: with more than one)
+  --no-words          a film without what it says (say) written onto its pictures
   --across            rows side by side, their views below each other; --wrap N: so many side by side.
                       A clip of several people does that by itself
   --row '{…}'         a row of the sheet: what is different in it; several times

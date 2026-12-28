@@ -18,6 +18,8 @@ export interface Plan {
   /** Height of the line under each picture; 0: none. */
   line: number
   background?: string
+  /** Only `false`: nothing of what is said is written onto the pictures. */
+  words?: false
   cells: Cell[]
 }
 
@@ -28,6 +30,7 @@ export interface SheetWishes {
   height: number
   background?: string | undefined
   labels?: boolean | undefined
+  words?: boolean | undefined
   across?: boolean | undefined
   wrap?: number | undefined
 }
@@ -88,7 +91,8 @@ export function rowsOf(scene: Look[], asked: Look[]): Look[] {
 export const looksOf = ({ views, rows }: Pick<SheetWishes, 'views' | 'rows'>): Look[] =>
   rows.flatMap(({ label: _, ...rest }) => views.map(({ label: __, ...view }) => ({ ...rest, ...view })))
 
-export function planSheet({ views, rows, width, height, background, labels, across, wrap }: SheetWishes): Plan {
+export function planSheet(wishes: SheetWishes): Plan {
+  const { views, rows, width, height, background, labels, words, across, wrap } = wishes
   const many = views.length * rows.length > 1
   const line = (labels ?? many) ? LINE : 0
   const tall = height + line
@@ -113,7 +117,7 @@ export function planSheet({ views, rows, width, height, background, labels, acro
       `The sheet would be ${plan.width} x ${plan.height} pixels: ask for fewer views or rows, or for smaller pictures (width, height).`,
     )
   }
-  return { ...plan, ...(background && { background }) }
+  return { ...plan, ...(background && { background }), ...(words === false && { words }) }
 }
 
 interface Grid {

@@ -106,6 +106,11 @@ ${FILM_GUIDE}`,
         type: 'boolean',
         description: 'What each picture shows, written under it. Default: with more than one.',
       },
+      words: {
+        type: 'boolean',
+        description:
+          'false: a film without what it says (say) written onto its pictures. Default: written at the lower edge.',
+      },
       across: { type: 'boolean', description: 'The rows side by side, their views below each other.' },
       wrap: number('With across: so many side by side.'),
       lib: {

@@ -91,6 +91,7 @@ const FIELDS: Record<keyof Request, 'any' | 'string' | 'boolean' | 'record'> = {
   ...{
     background: 'string',
     labels: 'boolean',
+    words: 'boolean',
     across: 'boolean',
     wrap: 'any',
     lib: 'string',
@@ -210,6 +211,7 @@ export function readRequest(asked: Request, cwd = process.cwd()): Job {
     height: Math.round(numberIn(request.height, 'height', height, [16, 8192])),
     ...(request.background !== undefined && { background: request.background }),
     ...(request.labels !== undefined && { labels: request.labels }),
+    ...(request.words !== undefined && { words: request.words }),
     ...(request.across !== undefined && { across: request.across }),
     ...(request.wrap !== undefined && { wrap: Math.round(numberIn(request.wrap, 'wrap', 1, [1, 1000])) }),
     ...(request.lib !== undefined && { lib: libIn(request.lib, cwd) }),

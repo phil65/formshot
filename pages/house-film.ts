@@ -50,7 +50,7 @@ export class Films {
     }
   }
 
-  async look({ film: given, at = 0 }: Look, { width, height, all, clip }: Frame): Promise<Taken> {
+  async look({ film: given, at = 0 }: Look, { width, height, all, clip, words: written }: Frame): Promise<Taken> {
     if (clip?.at === 0 && new Set(all.map(({ film }) => film)).size > 1)
       throw new Error('One film at a time: each is a clip of its own.')
     const time = Number(at)
@@ -61,7 +61,7 @@ export class Films {
     const canvas = this.#projector.lend(film, width, height).draw(time)
     const { shot, black } = rehearsal.viewAt(time)
     const dark = black < BLACK && this.#brightness(canvas) / (1 - black) < DARK
-    const words = rehearsal.wordsAt(time)
+    const words = written === false ? undefined : rehearsal.wordsAt(time)
     return {
       picture: words ? this.#withWords(canvas, words) : canvas,
       ...(dark && { dark }),

@@ -23,6 +23,8 @@ export interface Frame {
   height: number
   /** A CSS colour, when one was asked for. */
   background?: string
+  /** `false`: the caller wants nothing written onto the picture of what is said in it (a film's `say`). */
+  words?: false
   /** All pictures of the same sheet, this one among them: for whoever draws them at one scale. */
   all: Look[]
   clip?: InClip

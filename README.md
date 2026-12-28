@@ -122,6 +122,7 @@ The last one is the short way to a flight: the keys as they are, without a file.
 
 Shots, keys and things are formhouse's own words, those of its `film()`; `filmGuide()` of `formhouse/agent` has all of them.
 formhouse draws the frames, too, with blends, fades, doors that open for the camera, and the words (`say`) at the lower edge.
+`--no-words` (`words: false` for the tool) leaves the words out: for a film that gets its sound or its titles elsewhere.
 A film with an error is not drawn, and every shot that has one is named. The facts say what else is wrong with it: through which
 wall the camera goes and when, where it is too fast, which change nobody sees, and from which second to which it is nearly
 black. The stills are its keys, up to sixteen; when it has few, some in between. `--film "A tour"` plays one that the house keeps itself (`films` in its file).
