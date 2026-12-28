@@ -1,7 +1,7 @@
 # formshot
 
-Pictures of 3D things from small text files, for agents: a house ([formhouse](https://github.com/phil65/formhouse)), people
-([formfolk](https://github.com/phil65/formfolk)), or any page of code that draws. One command, a PNG, and what there is to
+Pictures and videos from small text files, for agents: a house ([formhouse](https://github.com/phil65/formhouse)), people
+([formfolk](https://github.com/phil65/formfolk)), an SVG that moves, or any page of code that draws. One command, a PNG, and what there is to
 say about it. No page to write, no browser to drive.
 
 ```bash
@@ -13,6 +13,7 @@ formshot anna.person.yaml bruno.person.yaml --pose stand,sit
 formshot scene.ts --size 1400x900
 formshot anna.person.yaml --view side --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
 formshot tour.film.yaml -o tour.mp4
+formshot arch.svg --at 0,1.5 -o arch.png
 ```
 
 It prints the absolute path of the picture, then the facts:
@@ -83,7 +84,7 @@ moment `--at 1.25` is cheaper. Every frame is drawn for its second and not filme
   bruno.person.yaml --order … --clip 0..3`. Several views are in the same video, too.
 - **A page** has to `export const build`, whose answer says `moves: true`; its `look` gets the second as `at`
   ([docs/design.md](docs/design.md), "A page that moves").
-- **Houses** have films, see below.
+- **Houses** have films, and **an SVG** that moves is a clip by itself, see below.
 - `.mp4` is H.264, which only Google Chrome writes; `.webm` is VP9 and always works. Without `-o` it is an MP4 where that is
   possible. Two billion pixels in 3600 frames are the most: 32 seconds of 1920 x 1080 at 30 a second.
 
@@ -129,9 +130,42 @@ black. The stills are its keys, up to sixteen; when it has few, some in between.
 A film of 30 seconds in 1280 x 720 takes a graphics card 10 to 60 seconds, by the size of the house. Software needs one to six
 seconds for each frame: there take a rate like `--fps 2` for a look at all of it, or single seconds (`--at`).
 
+## SVG that moves
+
+An SVG that moves by itself (SMIL like `<animateMotion>`, or CSS `@keyframes` in a `<style>`), and the clips of
+[formmotion](https://github.com/phil65/formmotion):
+
+```bash
+formshot arch.svg -o arch.png                  # in its own size; one that moves at second 0
+formshot arch.svg --at 0.4,1.5 -o arch.png     # these seconds, below each other
+formshot arch.svg --clip 0..3 -o arch.mp4      # a video, and arch.stills.png
+formshot intro.html -o intro.mp4               # the page `formmotion intro.clip.js` has written: all of it, as it is meant
+formshot '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">…</svg>' --size 400x400 -o icon.png
+```
+
+```
+svg "arch", stills 1600 x 1152
+clip from 0 to 3 s: 72 frames, 24 a second, 960 x 320; MP4, H.264 (avc1.64001f), 38 kB
+stills at 0.00, 0.42, 0.83, 1.25, 1.71, 2.13, 2.54, 2.96 s
+960 x 320, moves in rounds, the longest of 3 s; all of them begin anew together every 24 s
+title: One pool, many agents
+texts: One pool, many agents | Web UI | CLI | IDE plugin | agentpool | router | Claude | Codex | Gemini
+```
+
+- **Time is set, not waited for**: the same second is the same picture. A drawing that builds itself up may be empty at second 0:
+  look at the second at which it is done, which the facts name.
+- Without `--clip`, `-o x.mp4` goes until everything has moved once (a video that repeats without a jump needs the longer time
+  that the facts name). A clip page has its own size, length and frames a second, and is never longer.
+- When something begins with something else (`begin="a.end"`) the length isn't known, and `--clip` has to say it.
+- **No script in it runs**, and nothing is loaded but files of its own folder (`--root` for a wider one). A page of HTML
+  that formmotion hasn't made is refused.
+- A picture inside it that moves by itself (a GIF, another SVG that moves) goes by the clock.
+- formmotion's sources (`x.draw.yaml`, `x.draw.ts`, `x.clip.js`) are drawn in one step when `--lib` names a folder that has it: a
+  checkout that is built, or a project. It does not come with formshot; without it run `formmotion` first.
+
 ## Which kind, which version
 
-A file named `x.house.json`, `x.haus`, `x.person.yaml` or `x.ts` says what it is, otherwise what is in it does; `--kind house`
+A file named `x.house.json`, `x.haus`, `x.person.yaml`, `x.svg` or `x.ts` says what it is, otherwise what is in it does; `--kind house`
 says it for sure. formhouse, formfolk and three come with formshot. `--lib folder` takes them from there instead: a project with
 another version, or a checkout that is built. The facts say which versions drew. formhouse 0.6.3 and formfolk 0.2 are the
 oldest that were tried and work.

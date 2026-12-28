@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `formshot arch.svg --at 0,1.5 -o arch.png` and `-o arch.mp4`: SVG is a kind, still or moving (SMIL, CSS animations), in its own size,
+  each second set and not filmed. So is the page that formmotion makes of a clip (`x.html`), with its own size, length and
+  frames a second. No script in them runs and nothing is loaded but files of their folder. With `--lib` naming a formmotion that is
+  built its sources (`x.draw.yaml`, `x.clip.js`) are drawn at once.
+- What knows its end needs no `--clip`: `-o x.mp4` is all of it. For a page entry of your own: `size`, `fps` and `goesOn` say
+  what it is made for, and `host.photograph` gives a picture of what the page shows.
 - formfolk 0.8 comes with formshot: people run, start and stop with a shift of weight, roll their feet and stand on slopes
   as it moves them now, step back and aside to a place near them (`--order 'go: {to: [0, 0, -0.4]}'`) and turn on the spot
   in four steps; tops hang, and long hair stays whole when head or trunk turn. A way takes about a second longer than

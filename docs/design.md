@@ -41,6 +41,10 @@ export const build = async (input, host) => {        // once for each input
 - `look` is a plain object. A view that was given as a word is `{view: word}`, and only the kind knows what it means.
 - `frame.all` has all looks of the sheet: people are drawn at one scale. `rows` are what the input consists of; the rows that
   were asked for (poses) are multiplied with them.
+- **What only a browser draws** (SVG, HTML) has no canvas: `host.photograph({width, height})` gives the page as it looks now, as an
+  `ImageBitmap`. It is Playwright's screenshot, asked for like a file (`/-/photograph`), and answered to the page only, not to a
+  frame in it. 50 ms on a card, some 200 in software.
+- **`size`** is what it measures by itself: that of a picture when nobody asked for one, and with one side asked for the other follows.
 - An `Error` that is thrown is for the caller, and its message is all they see. A `TypeError` and its like are bugs: they come
   with their stack, and the scene is thrown away.
 - An entry **without** `build` just draws and sets `window.ready = true`. It is photographed as it is and has no views.
@@ -48,8 +52,9 @@ export const build = async (input, host) => {        // once for each input
   has this same picture in all frames (`at` says which one is meant), so a camera can go along evenly; `frame.all` has all pictures
   of all frames, for one scale. An entry that prepares all of them before the first (people are posed) lets go in between and ends
   with `frame.clip.signal`. Every frame begins on clean paper: a picture may be clear in places.
-  Something with an end of its own (a film) says so by `lasts(look)`: `{seconds, moments, says, warnings}`. A clip then
-  needs no seconds and is never longer, and its stills are the `moments`. A picture in which nothing can be seen may say `dark: true`.
+  Something with an end of its own (a film) says so by `lasts(look)`: `{seconds, moments, fps, goesOn, says, warnings}`. A clip then
+  needs no seconds and is never longer (unless it `goesOn`: a new round, or its end that stays), has its `fps` when nobody asks
+  for others, and its stills are the `moments`. A picture in which nothing can be seen may say `dark: true`.
   What a page draws by `requestAnimationFrame` or a clock can't be asked for its seconds, so it has no clips, and neither has a
   page without `build`.
 
@@ -171,6 +176,32 @@ A clip of a house is a film in formhouse's own words (`film()`, read by its `rea
   blend into one that doesn't. The keys of a film say the same in as many words (`--film '[{focus: house, from: south}, {focus:
   kitchen-door, from: south, seconds: 4}]'`), with a way that is checked and doors that open. So there is one language for a camera that moves.
 
+## SVG that moves
+
+- **One kind, `svg`**, for a file, for its text and for the page that formmotion makes of a clip: what is asked of them is the same,
+  a second. formmotion's page is known by its `<meta name="formmotion-clip">`; other HTML is refused, since nobody could say when it has drawn.
+- **Photographed, not drawn as an image.** `<img>` would be quicker and is closed to everybody, but it goes by the clock:
+  nothing sets the time of an SVG in it. Writing down what each moment looks like (computed styles, SMIL's values) and drawing that would
+  be a second browser with its own mistakes.
+- **How the time is set.** SMIL: `pauseAnimations()` and `setCurrentTime(t)`. CSS: all animations are paused by a stylesheet,
+  and their `animation-delay` is moved by `t` in the element's own style. Not `document.getAnimations()`, which does not have the
+  animations of what `<use>` repeats; the copies take the style of their original. Transitions are off. What is paused by the
+  author stays so.
+- **How long** is read from what is written. A round is the longest one; when all begin anew together is said beside it, since
+  it can be eight times as long (3 s and 1.6 s: 24 s). With `begin="a.end"` or `end` it is not known, and that is said.
+- **Without a second it is second 0**, though a drawing that builds itself up is empty there: any other second would be a guess, and the
+  facts say how long it moves.
+- **Nothing in it runs.** The SVG is parsed as XML (broken: an error, where a browser shows half of it) and put into a frame with
+  `sandbox="allow-same-origin"`: formshot's page may set its time, and no script, `onload` or link in it does anything. What it
+  names is looked for like the files of any page (the frame has an address of its own, from which `../` can be seen): in its folder, not outside, never in the network, and what was refused is in the facts.
+- **formmotion's page draws with its own script**, so that runs, shut in twice: in a frame with `sandbox="allow-scripts"`, which has no
+  origin and can't reach formshot's page, and under a policy that formshot puts before the page's own (only the script with its
+  nonce, nothing loaded but `data:`). After `__draw(t)` only the text of its `<svg>` comes out, and that is shown like any other SVG, in the
+  frame where nothing runs.
+- **formmotion's sources** are a kind of their own (`pages/formmotion.ts`): bundled with the formmotion of the folder that `--lib` names,
+  as formhouse is, so its code runs in the page and not beside formshot. It makes the SVG or the page, and the rest is as above.
+  formshot doesn't have it as a dependency, because it isn't on npm.
+
 ## The picture for a model
 
 A sheet of a house can be 7 MB as PNG, which clients refuse, and models make pictures smaller anyway. So `take_picture`
@@ -183,7 +214,7 @@ text says what was sent. The command and `save` write the whole PNG.
   foreign code would need more walls than a local daemon.
 - **The kinds' pages move into formhouse and formfolk**: each library knows its own cameras best, and a version would come with
   the page that fits it. formhouse could then hand over its canvas instead of a JPEG.
-- **resvg for formmotion's clips**: frames that are SVG need no browser.
+- **resvg for formmotion's clips**: frames that are SVG need no browser. Not now (owner, 2026-12-29): one renderer, no new dependency.
 - Villages (`formhouse/scenery`) as a kind.
 - **Not taken: a renderer in Rust (wgpu) over GLB.** It would be a second renderer whose look differs from what people see in
   three.js, for milliseconds that don't matter beside the time a model thinks.

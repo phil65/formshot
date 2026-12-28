@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pictures of 3D things from small text files, for agents: a library, a command, a daemon and an MCP server over the same code.
+Pictures and videos from small text files, for agents (houses, people, SVG, pages of code): a library, a command, a daemon and an MCP server over the same code.
 This file is for working **on** formshot; for using it, `README.md`. What was decided and why, the page contract, the
 daemon's protocol and what comes later: `docs/design.md`.
 
@@ -32,7 +32,8 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 - `src/film.ts`: a film file as far as it is not the house's matter: what it shows, its size. `src/read.ts`: texts and files.
 - `pages/`: code for the browser, shipped as it is. `runtime.ts` is in every page; `film.ts` (the encoder) is a script of its own
   that only a page with a clip loads, and a daemon bundles it once: after a change there stop it; `house.ts` and `person.ts` are the kinds, `house-film.ts`
-  plays formhouse's films.
+  plays formhouse's films. `svg.ts` with `svg-stage.ts` (the frame in which nothing runs), `svg-time.ts` (what moves, set to a second)
+  and `svg-clip.ts` (formmotion's page); `formmotion.ts` makes formmotion's sources into one of these.
 - `src/daemon/`: `place.ts` (the socket), `lock.ts` (only one daemon), `server.ts`, `client.ts` (asks, and starts one), `protocol.ts`.
 - `src/shoot.ts`: with the daemon or without. `src/facts.ts`: the facts as text. `src/mcp.ts` with `src/for-model.ts` (the size of
   its picture), `src/cli.ts`.
@@ -52,6 +53,7 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 - Never a window, never `--no-sandbox`, no network for a page, no open port.
 - A clip never goes by the clock: each frame is asked for its second.
 - A page can hang or crash: everything that waits for one goes through `Scene`, which hears of its end.
+- What a file brings along never runs: an SVG is shown in a frame without scripts, formmotion's page draws in one that reaches nothing.
 - A page is sent files of one folder, checked on the real path. Only the caller widens it (`root`), never a page.
 - Asking the daemon has to stay light: what draws (`studio.ts`, `playwright-core`, `mcp.ts`, `daemon/server.ts`) is only
   reached by `await import(…)`. `playwright-core` alone takes a second to load.

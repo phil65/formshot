@@ -18,37 +18,46 @@ seconds to get there, hold, lens, say: words on the picture. A shot begins with 
 seconds: 8}]}. Metres; x east, y north, z up. Doors open for the camera; through a wall it goes only by mistake, and the facts say where.
 All of it is a clip (clip takes a part of it); with at it is a picture of single seconds. Its stills are its keys.`
 
+export const SVG_GUIDE = `SVG, still or moving by itself (SMIL, CSS animations): a file (x.svg) or its text, or the page that formmotion makes of a clip
+(x.html from \`formmotion x.clip.js\`). No views. The picture has its own size (one side asked for: the other follows). Without at
+it is second 0, where a drawing that builds itself up may still be empty; the facts say how long it moves. Its clip needs no seconds:
+all of a clip page in its own frames a second, or until everything in the SVG has moved once. No script in it runs, nothing is loaded
+but files of its folder. formmotion's sources (x.draw.yaml, x.clip.js) are drawn at once with lib: a folder that has formmotion, built.`
+
 export const CLIP_GUIDE = `A clip is a video of the sheet over some seconds, for what moves: people with orders ({to: 3}, and rows: [{orders: [{go: {to: [0, 0,
-3]}}]}]), a house with a film, or a page whose build returns \`moves: true\`. The answer is the path of the video, and as the picture up to eight stills of it,
+3]}}]}]), a house with a film, an SVG that moves ({}: all of it), or a page whose build returns \`moves: true\`. The answer is the path of the video, and as the picture up to eight stills of it,
 each with its second. A single moment is cheaper: orders with at.`
 
-export const HELP = `formshot: pictures of 3D things from small text files.
+export const HELP = `formshot: pictures and videos of 3D things and of SVG, from small text files.
 
   formshot villa.house.json --view south-east,ground,kitchen -o villa.png
   formshot '{body: {build: woman}}' --view front,face --mood smile -o anna.png
   formshot anna.person.yaml bruno.person.yaml --pose stand,sit
   formshot anna.person.yaml --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
   formshot tour.film.yaml -o tour.mp4          a film of the house that it names
+  formshot arch.svg --at 0,1.5 -o arch.png     an SVG, still or moving; -o arch.mp4: a video of it
   formshot scene.ts                 a page of your own: it draws, then sets window.ready = true
   formshot mcp                      a server with one tool, over stdio
   formshot daemon status|stop|run   the process that keeps the browser and the scenes
 
 Prints the path of the picture (or of the video and its stills) and what there is to say about it. What is drawn: a house (formhouse), one or several
-people (formfolk), or a file of code; as a file, or as the text itself in braces.
+people (formfolk), an SVG or a clip of formmotion (x.html), or a file of code; as a file, or as the text itself in braces.
 
   -o, --out FILE      default: the name of the input with .png, in this folder
   --view A,B          the columns of the sheet; words, or objects: '{focus: sofa, from: above}'
-  --size 800x600      of one picture
-  --kind KIND         house, person, page, or the file of a page entry of your own
+  --size 800x600      of one picture; an SVG has its own
+  --kind KIND         house, person, svg, page, or the file of a page entry of your own
   --film FILM         of a house: a file (tour.film.yaml), its keys '[{focus: house, from: south-west}, {orbit: 180, seconds: 8}]',
                       or the name of one it keeps; all of it, or --clip 4..8, or single seconds as pictures: --at 4.5,12
-  --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout
+  --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout; formmotion too
   --root FOLDER       files are read from the input's own folder only; this allows a wider one (for ../logo.svg)
   --software          without the graphics card: slower, the same picture on every run
   --no-daemon         draw in this process, in a browser for this picture only
-  --clip 0..3         a video of these seconds: people with --order, a film, or a page that moves; -o walk.mp4 (H.264) or
-                      walk.webm (VP9), and beside it walk.stills.png, up to eight frames with their seconds; --fps 24
-  --background COLOR  behind people
+  --clip 0..3         a video of these seconds: people with --order, a film, an SVG or a page that moves; -o walk.mp4 (H.264) or
+                      walk.webm (VP9), and beside it walk.stills.png, up to eight frames with their seconds; --fps 24.
+                      What knows its end (a film, an SVG) needs no --clip: -o x.mp4 is all of it
+  --at 0,0.5,1        a picture of each of these seconds, of what moves
+  --background COLOR  behind people, or an SVG that is clear in places
   --labels, --no-labels   what each picture shows, written under it (default: with more than one)
   --across            rows side by side, their views below each other; --wrap N: so many side by side.
                       A clip of several people does that by itself
@@ -58,8 +67,10 @@ people (formfolk), or a file of code; as a file, or as the text itself in braces
 
 For people, each value a row (several with commas):
   --pose, --mood, --shading, --shape jaw_drop=0.6,lip_corner_puller_l=1 (one face), --body fine|coarse
-  --order 'go: {to: [0, 0, 3]}' (several times), --at 0,0.5,1
+  --order 'go: {to: [0, 0, 3]}' (several times)
 
 ${VIEWS_GUIDE}
+
+${SVG_GUIDE}
 
 ${FILM_GUIDE}`

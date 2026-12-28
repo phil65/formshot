@@ -2,7 +2,7 @@
 import { factsText } from './facts.js'
 import { clipWished, filmFirst } from './film.js'
 import { forModel, LONGEST, longestIn } from './for-model.js'
-import { CLIP_GUIDE, FILM_GUIDE, ROWS_GUIDE, VIEWS_GUIDE } from './guide.js'
+import { CLIP_GUIDE, FILM_GUIDE, ROWS_GUIDE, SVG_GUIDE, VIEWS_GUIDE } from './guide.js'
 import { say } from './output.js'
 import { until } from './queue.js'
 import { VERSION } from './root.js'
@@ -51,7 +51,7 @@ const list = (description: string) => ({
 
 export const TOOL = {
   name: 'take_picture',
-  description: `Draws a house (formhouse), people (formfolk) or a page of code (three.js or anything else) and gives the picture with what there is to say about it. Several views come as one sheet. A second look at the same input is quick.
+  description: `Draws a house (formhouse), people (formfolk), an SVG that may move, or a page of code (three.js or anything else) and gives the picture with what there is to say about it. Several views come as one sheet. A second look at the same input is quick.
 
 ${VIEWS_GUIDE}
 
@@ -59,19 +59,21 @@ ${ROWS_GUIDE}
 
 ${CLIP_GUIDE}
 
+${SVG_GUIDE}
+
 ${FILM_GUIDE}`,
   inputSchema: {
     type: 'object',
     properties: {
       what: {
         description:
-          'The path of a file (villa.house.json, anna.person.yaml, scene.ts), or the text itself: {body: {build: woman}}. A list for several people. Not needed when film is a file that says what it shows.',
+          'The path of a file (villa.house.json, anna.person.yaml, arch.svg, scene.ts), or the text itself: {body: {build: woman}}, <svg …>. A list for several people. Not needed when film is a file that says what it shows.',
         anyOf: [words, { type: 'object' }, { type: 'array', items: { anyOf: [words, { type: 'object' }] } }],
       },
       kind: {
         ...words,
         description:
-          'house, person, page, or the file of a page entry of your own. Default: by the name and what is in it.',
+          'house, person, svg, page, or the file of a page entry of your own. Default: by the name and what is in it.',
       },
       film: {
         description:
@@ -89,8 +91,8 @@ ${FILM_GUIDE}`,
         description: 'A video of these seconds instead of a picture, and its stills as the picture.',
         properties: {
           from: number('Second. Default 0.'),
-          to: number('Second. Default, for a film only: its end.'),
-          fps: number('Frames a second. Default 24.'),
+          to: number('Second. Default for what knows its end (a film, an SVG that moves): that.'),
+          fps: number('Frames a second. Default 24, or those a clip of formmotion was made for.'),
           format: {
             type: 'string',
             enum: ['mp4', 'webm'],
@@ -99,9 +101,9 @@ ${FILM_GUIDE}`,
         },
       },
       options: { type: 'object', description: 'For the building: {body: coarse} grows people with fewer vertices.' },
-      width: number('Of one picture, in pixels.'),
+      width: number('Of one picture, in pixels. An SVG has its own size, and with one side the other follows.'),
       height: number('Of one picture, in pixels.'),
-      background: { ...words, description: 'A CSS colour behind people.' },
+      background: { ...words, description: 'A CSS colour behind people, or an SVG that is clear in places.' },
       labels: {
         type: 'boolean',
         description: 'What each picture shows, written under it. Default: with more than one.',
@@ -110,7 +112,7 @@ ${FILM_GUIDE}`,
       wrap: number('With across: so many side by side.'),
       lib: {
         ...words,
-        description: 'A folder whose formhouse, formfolk and three are taken: a project, or a checkout.',
+        description: 'A folder whose formhouse, formfolk, three and formmotion are taken: a project, or a checkout.',
       },
       root: {
         ...words,
