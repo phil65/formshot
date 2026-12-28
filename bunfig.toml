@@ -1,0 +1,4 @@
+[install]
+# Supply chain: only versions published at least 12 hours ago (43200s), but our own at once.
+minimumReleaseAge = 43200
+minimumReleaseAgeExcludes = ["formhouse", "formfolk"]

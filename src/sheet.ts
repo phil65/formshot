@@ -1,0 +1,133 @@
+/** The contact sheet: which pictures there are, where each is, and what is written under it. */
+import type { Look } from './contract.js'
+import { ShotError } from './shot-error.js'
+
+export interface Cell {
+  look: Look
+  label: string
+  x: number
+  y: number
+}
+
+/** What the page draws. */
+export interface Plan {
+  width: number
+  height: number
+  /** Of one picture. */
+  size: { width: number; height: number }
+  /** Height of the line under each picture; 0: none. */
+  line: number
+  background?: string
+  cells: Cell[]
+}
+
+export interface SheetWishes {
+  views: Look[]
+  rows: Look[]
+  width: number
+  height: number
+  background?: string | undefined
+  labels?: boolean | undefined
+  across: boolean
+  wrap?: number | undefined
+}
+
+const LINE = 22
+/** One row of views goes on in the next line here: a wider picture is made smaller before a model sees it. */
+const WIDE = 2100
+/** What a canvas holds in all browsers. */
+const LONGEST = 16_384
+const LARGEST = 100_000_000
+
+/** A value as a label has it: `sit`, `at 0.5`, `{to: [0,0,2]}`. */
+function said(key: string, value: unknown): string {
+  if (typeof value === 'string') return value
+  const text = JSON.stringify(value)?.replaceAll('"', '') ?? ''
+  return typeof value === 'number' ? `${key} ${text}` : text
+}
+
+/** Each with what makes it another one than the others. */
+export function labelsOf(looks: Look[]): string[] {
+  const keys = [...new Set(looks.flatMap((look) => Object.keys(look)))]
+  const differ = keys.filter(
+    (key) => key !== 'label' && new Set(looks.map((look) => JSON.stringify(look[key]))).size > 1,
+  )
+  return looks.map((look) => {
+    if (typeof look.label === 'string') return look.label
+    return (looks.length > 1 ? differ : keys)
+      .flatMap((key) => (look[key] === undefined ? [] : said(key, look[key])))
+      .join(' · ')
+  })
+}
+
+/** A view as it was asked for: the word, or its fields. */
+function viewLabel(look: Look): string {
+  const { view, label, ...rest } = look
+  if (typeof label === 'string') return label
+  if (typeof view === 'string' && !Object.keys(rest).length) return view
+  return Object.entries(look)
+    .map(([key, value]) => `${key}: ${typeof value === 'string' ? value : said('', value).trim()}`)
+    .join(', ')
+}
+
+/** Rows of the scene (its people) times rows that were asked for (poses). */
+export function rowsOf(scene: Look[], asked: Look[]): Look[] {
+  const [of, by] = [labelsOf(scene), labelsOf(asked)]
+  return scene.flatMap((one, i) =>
+    asked.map((other, k) => ({
+      ...one,
+      ...other,
+      label: [scene.length > 1 || asked.length < 2 ? of[i] : '', asked.length > 1 ? by[k] : '']
+        .filter(Boolean)
+        .join(' · '),
+    })),
+  )
+}
+
+export function planSheet({ views, rows, width, height, background, labels, across, wrap }: SheetWishes): Plan {
+  const many = views.length * rows.length > 1
+  const line = (labels ?? many) ? LINE : 0
+  const tall = height + line
+  const named = views.map(viewLabel)
+  const grid = across ? besides(rows.length, views.length, wrap) : below(rows.length, views.length, width)
+  const cells = rows.flatMap(({ label: row, ...rest }, r) =>
+    views.map(({ label: _, ...view }, v): Cell => {
+      const [column, down] = grid.at(r, v)
+      const label = [rows.length > 1 || views.length < 2 ? row : '', views.length > 1 || !row ? named[v] : '']
+      return { look: { ...rest, ...view }, label: label.filter(Boolean).join(' · '), x: column * width, y: down * tall }
+    }),
+  )
+  const plan = { width: grid.columns * width, height: grid.rows * tall, size: { width, height }, line, cells }
+  if (Math.max(plan.width, plan.height) > LONGEST || plan.width * plan.height > LARGEST) {
+    throw new ShotError(
+      `The sheet would be ${plan.width} x ${plan.height} pixels: ask for fewer views or rows, or for smaller pictures (width, height).`,
+    )
+  }
+  return { ...plan, ...(background && { background }) }
+}
+
+interface Grid {
+  columns: number
+  rows: number
+  at(row: number, view: number): [column: number, down: number]
+}
+
+/** A row for each, its views side by side; a single one goes on in the next line. */
+function below(rows: number, views: number, width: number): Grid {
+  const columns = rows > 1 ? views : Math.min(views, Math.max(1, Math.floor(WIDE / width)))
+  return {
+    columns,
+    rows: rows > 1 ? rows : Math.ceil(views / columns),
+    at: (row, view) => [view % columns, row + Math.floor(view / columns)],
+  }
+}
+
+/** Side by side, the views of each below it. */
+function besides(rows: number, views: number, wrap = rows): Grid {
+  const columns = Math.min(Math.max(1, wrap), rows)
+  return {
+    columns,
+    rows: views * Math.ceil(rows / columns),
+    at: (row, view) => [row % columns, Math.floor(row / columns) * views + view],
+  }
+}

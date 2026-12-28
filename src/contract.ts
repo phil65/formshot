@@ -1,0 +1,50 @@
+/**
+ * What a page entry has to do with formshot: `export const build: Build`. It makes a scene of an input once, and the scene
+ * then gives a picture for every camera. Types only; `docs/design.md` tells the why.
+ */
+
+/** What is wanted of one picture, as far as the kind knows it: `{ view: 'front', pose: 'sit' }`. A view given as a word is `view`. */
+export type Look = Record<string, unknown>
+
+export interface Host {
+  /** What the job says about the building: `{ body: 'coarse' }`. */
+  options: Record<string, unknown>
+  /**
+   * What is in a file the input names, relative to the folder the input is from; null when there is none. When a file that
+   * was read changes, the scene is built again.
+   */
+  file(name: string): Promise<Uint8Array | null>
+}
+
+export interface Frame {
+  /** Of this one picture, in pixels. */
+  width: number
+  height: number
+  /** A CSS colour, when one was asked for. */
+  background?: string
+  /** All pictures of the same sheet, this one among them: for whoever draws them at one scale. */
+  all: Look[]
+}
+
+export interface Taken {
+  /** Read at once: a canvas that is drawn in this call, or keeps what is in it. */
+  picture: HTMLCanvasElement | HTMLImageElement | ImageBitmap | OffscreenCanvas
+  /** What there is to say about it: from where, what is in the middle. */
+  says?: string[]
+  /** What was asked for and is not in the picture, and how to get it. */
+  missing?: string[]
+}
+
+export interface Built {
+  /** The picture from this camera. Cheap, called many times, and the same for the same look whatever came before. */
+  look(look: Look, frame: Frame): Taken | Promise<Taken>
+  /** What was built, with the names a view can use. */
+  says?: string[]
+  /** What looks wrong with it, and what to write instead. */
+  warnings?: string[]
+  /** When it is several things, a row for each: what `look` gets to know which one is meant. `label` names the row. */
+  rows?: Look[]
+}
+
+/** Throw an `Error` for what the caller can put right, with what to write instead: its message is all they see. */
+export type Build = (input: unknown, host: Host) => Built | Promise<Built>
