@@ -50,6 +50,13 @@ export const KINDS: readonly Kind[] = [
     holds: ({ text }) => typeof text === 'string' && isMarkup(text),
   },
   {
+    // Before the pages: its programs end in .ts and .js, too.
+    ...{ name: 'formmotion', width: 1024, height: 768, entry: join(PAGES, 'formmotion.ts') },
+    ...{ several: false, films: false, ends: true, source: true },
+    file: /\.(draw\.(ya?ml|[jt]s|mjs)|clip\.([jt]s|mjs))$/i,
+    holds: () => false,
+  },
+  {
     ...{ name: 'page', width: 1024, height: 768 },
     ...{ several: false, films: true, ends: true, source: false },
     file: /\.[cm]?[jt]sx?$/i,

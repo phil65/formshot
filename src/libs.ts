@@ -5,7 +5,7 @@ import type { BunPlugin } from 'bun'
 import { ROOT } from './root.js'
 import { ShotError } from './shot-error.js'
 
-const LIBS = /^(formhouse|formfolk|three)(\/|$)/
+const LIBS = /^(formhouse|formfolk|formmotion|three)(\/|$)/
 
 export interface Lib {
   name: string
@@ -74,6 +74,10 @@ export class Libs {
     const from = this.lib ?? (this.own ? ROOT : dirname(importer))
     const found = findLib(name, from)
     if (found) return found
+    if (name === 'formmotion')
+      throw new ShotError(
+        `formmotion does not come with formshot${this.lib ? `, and there is none in ${this.lib}` : ''}: write the SVG or the page with it first (\`formmotion x.draw.yaml\`, \`formmotion x.clip.js\`) and give that, or name a folder that has it, like a checkout that is built (--lib FOLDER, lib).`,
+      )
     if (this.lib && name !== 'three')
       throw new ShotError(
         `There is no ${name} in ${this.lib}: run \`bun add ${name} three\` there, or leave \`lib\` out.`,

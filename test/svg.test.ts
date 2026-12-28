@@ -185,6 +185,33 @@ test('what is broken is said and not drawn', async () => {
   await expect(file('flat.svg', svg('', 'width="0" height="9"'))).rejects.toThrow('has no size')
   await expect(file('page.html', '<!doctype html><p>Hello')).rejects.toThrow('only the one that formmotion makes')
   await expect(file('facts.html', '<html><meta name="formmotion-clip" content="{}">')).rejects.toThrow("can't be read")
+  await expect(file('a.draw.yaml', 'shapes: []')).rejects.toThrow('`formmotion x.draw.yaml`')
+})
+
+test('a file of formmotion is made by the one in the folder that is named, with the kinds beside it', async () => {
+  const lib = join(folder, 'project')
+  const fake = join(lib, 'node_modules/formmotion')
+  mkdirSync(fake, { recursive: true })
+  mkdirSync(join(folder, 'kinds'))
+  writeFileSync(join(folder, 'kinds/mine.kind.ts'), '<rect width="40" height="40" fill="red"/>')
+  writeFileSync(join(folder, 'b.draw.yaml'), 'kind: mine')
+  writeFileSync(join(fake, 'package.json'), '{"name": "formmotion", "version": "0.1.2", "main": "./index.js"}')
+  writeFileSync(
+    join(fake, 'index.js'),
+    `export const drawingOf = async ({ text }, { kind }) => {
+      const found = kind(text.split(': ')[1])
+      if (!found) throw Object.assign(new Error('there is no such kind'), { line: 3 })
+      return found
+    }
+    export const compile = (inner) => ({ svg: \`${svg('${inner}')}\`, errors: [], warnings: ['a little tight'] })
+    export const [clipProgram, framesOf, pageOf] = []`,
+  )
+  const { png, facts } = await own({ what: join(folder, 'b.draw.yaml'), lib })
+  expect(facts).toMatchObject({ kind: 'formmotion', name: 'b', width: 40, warnings: ['a little tight'] })
+  expect(facts.libs.formmotion).toStartWith('0.1.2 (')
+  expect(await colours(png, [20, 20])).toEqual([RED])
+  writeFileSync(join(folder, 'c.draw.yaml'), 'kind: other')
+  await expect(own({ what: join(folder, 'c.draw.yaml'), lib })).rejects.toThrow('c.draw.yaml:3: there is no such kind')
 })
 
 test('how long it goes on is only said when that is known', async () => {

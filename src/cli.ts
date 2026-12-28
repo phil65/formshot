@@ -27,7 +27,7 @@ async function draw(args: string[]): Promise<void> {
   if (help || nothing) return print(HELP)
   const { kind, name } = readRequest(request)
   // A film has seconds, and a page can move, too.
-  const timed = ['page', 'svg'].includes(kind) || request.film !== undefined
+  const timed = ['page', 'svg', 'formmotion'].includes(kind) || request.film !== undefined
   const strange = kind === 'person' ? [] : forPeople.filter((flag) => !(timed && flag === 'at'))
   if (strange.length) {
     throw new ShotError(
