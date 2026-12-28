@@ -47,7 +47,8 @@ Several with commas are the columns of one sheet. Words, or objects in braces.
 | `{focus: sofa, alone: true}` | without the house, from the front and from behind |
 | `{view: ground, lines: true}` | with the cables and pipes in the walls |
 
-Files a house names (pictures, props) are read from its folder.
+Files a house names (pictures, props) are read from its folder and nowhere else. When it names one outside (`../logo.svg`),
+`--root ..` allows a wider folder that has both. The same goes for a page.
 
 **Person**: `front` (default), `side`, `back`, `three-quarter`, `above`, `face`, `face-side`, `face-three-quarter`,
 `face-back`, `face-above`, `bust`, `hand`, `feet`. Whole bodies on one sheet are drawn at one scale.
@@ -82,7 +83,9 @@ start, the bundle and the build. It is for this user only and ends after ten min
 
 ## MCP
 
-`formshot mcp` is a server over stdio with one tool, `take_picture`: the picture and the facts.
+`formshot mcp` is a server over stdio with one tool, `take_picture`: the picture and the facts. The picture is made for a
+model: at most 1568 pixels on its long side (`longest`), and JPEG where a PNG would be large. `save` writes the whole one as
+PNG.
 
 ```json
 { "mcpServers": { "formshot": { "command": "bunx", "args": ["formshot", "mcp"] } } }

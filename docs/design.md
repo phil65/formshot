@@ -47,6 +47,11 @@ export const build = async (input, host) => {        // once for each input
 - The checks of a file (`checkHouse`, `checkPerson`) run in the page, too: they are of the job's version of the library.
 - `Math.random` begins at the same seed in every page. The network is off: requests are answered inside the browser's
   protocol (Playwright's routes), so there isn't even a local port that somebody else could ask for files.
+- **Files come from one folder**, the one of the input (for a text: the working folder), checked on the real path, so a link
+  doesn't lead out. Inputs come from models and strangers, and what a page reads could end up in a picture. The caller may name
+  a wider folder (`--root`, `root`), the page never can. What was refused is in the facts, and a house that names such a file isn't
+  drawn. The limit is for what a page loads while it runs: what a page entry `import`s is bundled before, wherever it is, like any
+  code that somebody runs on their own computer.
 - Files are read when the page asks. Which ones it read is remembered with the scene, and one that has changed builds it anew.
 
 ## Libraries
@@ -77,10 +82,23 @@ formhouse gives its pictures as JPEG only; they are taken at quality 1 and writt
 - **Protocol**, HTTP with JSON: `GET /` says who it is and what goes on (`Status`); `POST /shoot` takes a `Job` and gives
   `{png: base64, facts}`, or `{error}` with 422 for what the caller can put right and 500 for a bug; `POST /stop` ends it.
 - The client reads the input's file, and the daemon the files that the input names: both are the same user on the same computer.
-- **One of it**: a daemon listens under a name of its own and then links the socket to the known name, which only one can have.
-- Three jobs at once, the others wait. A job has 60 s, or what it asks for. Then its page is closed, and when it doesn't let go
-  its browser; jobs that lose their browser through another one are drawn once more. A client that has gone takes its waiting job with it.
+- **One of it**: the daemon holds a lock (`<version>.lock`, an exclusive SQLite transaction, the one system lock Bun has
+  everywhere). The system takes it back however the process ends, so whoever has it can remove a socket that was left behind. It
+  listens under another name first and is then renamed: the known name appears at once, with its rights.
+- One that is ending answers 503, and the client starts the next. A 500 is not tried again.
+- Three jobs at once, the others wait. A job has 60 s, or what it asks for, for everything after the queue.
+- Jobs with the same input share one scene, also while it is being built. A job that is late, or whose client has gone, just leaves
+  where it waits. Only when it is its own drawing that takes too long, or nobody else waits for the building, is the page
+  closed, and when the page doesn't let go, its browser. Whoever loses a page through somebody else is drawn anew, three times at
+  most. A drawing that has begun is finished even when its client has gone: it is short, and the page stays usable.
 - Eight scenes stay, the one unused for longest goes first. After ten minutes without work the daemon ends.
+- The command that asks it loads neither Playwright nor the bundler: a second look takes 0.13 s with everything, 1.1 s before.
+
+## The picture for a model
+
+A sheet of a house can be 7 MB as PNG, which clients refuse, and models make pictures smaller anyway. So `take_picture`
+answers with at most 1568 pixels on the long side, as PNG up to 500 KB (people before a plain background), else as JPEG. The
+text says what was sent. The command and `save` write the whole PNG.
 
 ## Later
 

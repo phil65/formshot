@@ -26,10 +26,11 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
   a request of the command's words. `src/kinds.ts`: how to know a kind by its file; nothing else outside `pages/` knows one.
 - `src/studio.ts`: draws jobs: the queue, the time limit, the browsers, the scenes that are kept. Below it `browser.ts` (which
   one, with which flags), `bundle.ts` and `libs.ts` (the entry with the right formhouse, formfolk and three), `scene.ts` (one
-  page with one thing in it), `page-files.ts` (all a page can load), `sheet.ts` (where each picture goes, labels).
+  page with one thing in it), `page-files.ts` (all a page can load; `root-of.ts`: from which folder), `sheet.ts` (where each picture goes, labels).
 - `pages/`: code for the browser, shipped as it is. `runtime.ts` is in every page; `house.ts` and `person.ts` are the kinds.
-- `src/daemon/`: `place.ts` (the socket), `server.ts`, `client.ts` (asks, and starts one), `protocol.ts`.
-- `src/shoot.ts`: with the daemon or without. `src/facts.ts`: the facts as text. `src/mcp.ts`, `src/cli.ts`.
+- `src/daemon/`: `place.ts` (the socket), `lock.ts` (only one daemon), `server.ts`, `client.ts` (asks, and starts one), `protocol.ts`.
+- `src/shoot.ts`: with the daemon or without. `src/facts.ts`: the facts as text. `src/mcp.ts` with `src/for-model.ts` (the size of
+  its picture), `src/cli.ts`.
 - `src/guide.ts`: the texts of `--help` and of the tool. They are the product as much as the code: keep them short and true, and
   change them with the views of a kind.
 
@@ -44,6 +45,10 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 - Same input, same picture in software. `look` must not depend on what was drawn before.
 - Never a window, never `--no-sandbox`, no network for a page, no open port.
 - A page can hang or crash: everything that waits for one goes through `Scene`, which hears of its end.
+- A page is sent files of one folder, checked on the real path. Only the caller widens it (`root`), never a page.
+- Asking the daemon has to stay light: what draws (`studio.ts`, `playwright-core`, `mcp.ts`, `daemon/server.ts`) is only
+  reached by `await import(…)`. `playwright-core` alone takes a second to load.
+- Write to stdout with `say` and wait for it: `process.exit` cuts off what a pipe has not taken yet.
 - `Bun.spawn` gives a child the environment this process began with: pass `env: process.env` for the one it has now.
 - Tests run in software (CI has no card) with small pictures, and set `FORMSHOT_DIR`, so they never meet a daemon in use.
 - English. Relative imports in `src` end in `.js`. Comments are plain sentences and only where they say something the code
