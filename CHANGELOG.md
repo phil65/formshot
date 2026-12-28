@@ -6,6 +6,8 @@
   each second set and not filmed. So is the page that formmotion makes of a clip (`x.html`), with its own size, length and
   frames a second. No script in them runs and nothing is loaded but files of their folder. With `--lib` naming a formmotion that is
   built its sources (`x.draw.yaml`, `x.clip.js`) are drawn at once.
+- An SVG that builds itself up is shown, when no second is asked for, at the second where that is done, not at an empty
+  second 0; the answer names it.
 - What knows its end needs no `--clip`: `-o x.mp4` is all of it. For a page entry of your own: `size`, `fps` and `goesOn` say
   what it is made for, and `host.photograph` gives a picture of what the page shows.
 - formfolk 0.8 comes with formshot: people run, start and stop with a shift of weight, roll their feet and stand on slopes

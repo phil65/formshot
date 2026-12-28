@@ -20,7 +20,8 @@ All of it is a clip (clip takes a part of it); with at it is a picture of single
 
 export const SVG_GUIDE = `SVG, still or moving by itself (SMIL, CSS animations): a file (x.svg) or its text, or the page that formmotion makes of a clip
 (x.html from \`formmotion x.clip.js\`). No views. The picture has its own size (one side asked for: the other follows). Without at
-it is second 0, where a drawing that builds itself up may still be empty; the facts say how long it moves. Its clip needs no seconds:
+it is the second at which what moves only once has come to rest (second 0 when all goes in rounds, and for a clip page, which may be
+empty there); the facts say which, and how long it moves. Its clip needs no seconds:
 all of a clip page in its own frames a second, or until everything in the SVG has moved once. No script in it runs, nothing is loaded
 but files of its folder. formmotion's sources (x.draw.yaml, x.clip.js) are drawn at once with lib: a folder that has formmotion, built.`
 

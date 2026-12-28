@@ -47,7 +47,7 @@ test('an SVG that moves: each second is its own picture, whatever was drawn befo
   const { png, facts } = await at([1])
   expect(facts).toMatchObject({ kind: 'svg', name: 'pulse', width: 160, height: 80, libs: {} })
   expect(facts.scene).toEqual([
-    '160 x 80, moves until 1.5 s once, and in rounds, the longest of 2 s; all of them begin anew together every 6 s',
+    '160 x 80, moves until 1.5 s once, and in rounds, the longest of 2 s; all of them begin anew together every 6 s: a video of so long repeats without a jump',
     'title: A dot on its way',
     'texts: Dot & bar',
   ])
@@ -66,6 +66,20 @@ test('an SVG that moves: each second is its own picture, whatever was drawn befo
   const fresh = await own({ what: PULSE, rows: [{ at: 1 }], labels: false, options: { fresh: true } })
   expect(fresh.facts.kept).toBe(false)
   expect(Buffer.from(fresh.png).equals(Buffer.from(png))).toBe(true)
+})
+
+test('without a second it is shown where what builds itself up is done, and one that only goes round at second 0', async () => {
+  const { png, facts } = await own({ what: PULSE, labels: false })
+  expect(facts.pictures[0]!.says).toEqual([
+    'second 1.5, where what moves once has come to rest; another one with at (--at 1.5, rows: [{at: 1.5}])',
+  ])
+  // The whole bar, as at second 1.5 and not as at second 0, where there is none.
+  expect(await colours(png, [40, 65], [150, 65])).toEqual(['46,139,87', '46,139,87'])
+  const rounds = svg(
+    '<rect width="40" height="40"><animate attributeName="x" dur="2s" repeatCount="indefinite" values="0;9;0"/></rect>',
+  )
+  const round = await own({ what: rounds, labels: false })
+  expect(round.facts.pictures[0]!.says[0]).toStartWith('second 0; another one')
 })
 
 test('its clip: one round when nobody says how long, and longer when somebody does', async () => {

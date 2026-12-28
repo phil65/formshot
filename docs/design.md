@@ -189,8 +189,10 @@ A clip of a house is a film in formhouse's own words (`film()`, read by its `rea
   author stays so.
 - **How long** is read from what is written. A round is the longest one; when all begin anew together is said beside it, since
   it can be eight times as long (3 s and 1.6 s: 24 s). With `begin="a.end"` or `end` it is not known, and that is said.
-- **Without a second it is second 0**, though a drawing that builds itself up is empty there: any other second would be a guess, and the
-  facts say how long it moves.
+- **Without a second a drawing is shown where what moves once has come to rest** (owner left it to the builder, 2026-12-29):
+  at second 0 a drawing that builds itself up is empty, and its end is what a reader keeps looking at. What goes in rounds has no
+  such second and is at 0, as is a clip page, whose end may be a fade. The default video stays one longest round: the longer time
+  after which all begin anew together is named beside it, with what a video of that length is good for.
 - **Nothing in it runs.** The SVG is parsed as XML (broken: an error, where a browser shows half of it) and put into a frame with
   `sandbox="allow-same-origin"`: formshot's page may set its time, and no script, `onload` or link in it does anything. What it
   names is looked for like the files of any page (the frame has an address of its own, from which `../` can be seen): in its folder, not outside, never in the network, and what was refused is in the facts.

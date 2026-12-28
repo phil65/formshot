@@ -4,6 +4,8 @@ export interface Motion {
   seek(at: number): void
   /** Until all of it has moved once; undefined when that can't be known. */
   seconds?: number
+  /** When all that moves only once has come to rest, if something does and that can be known. */
+  settled?: number
   says: string
 }
 
@@ -120,7 +122,7 @@ function amount(text: string | null, read: (text: string) => number | undefined)
 
 const short = (seconds: number) => `${Math.round(seconds * 1000) / 1000} s`
 
-function told(courses: (Course | undefined)[]): Pick<Motion, 'seconds' | 'says'> {
+function told(courses: (Course | undefined)[]): Pick<Motion, 'seconds' | 'settled' | 'says'> {
   const known = courses.filter((one) => one !== undefined)
   if (known.length < courses.length)
     return {
@@ -140,7 +142,7 @@ function told(courses: (Course | undefined)[]): Pick<Motion, 'seconds' | 'says'>
       ? [`${settled > 0 ? 'and' : 'moves'} in rounds, the longest of ${short(longest)}${anew(endless, longest)}`]
       : []),
   ]
-  return { ...(seconds > 0 && { seconds }), says: says.join(', ') || 'moves' }
+  return { ...(seconds > 0 && { seconds }), ...(settled > 0 && { settled }), says: says.join(', ') || 'moves' }
 }
 
 /** When all of them are again where they began, which makes a video that can be repeated. */
@@ -148,5 +150,7 @@ function anew(endless: Course[], longest: number): string {
   const ms = endless.map(({ takes }) => Math.round(takes * 1000)).filter((one) => one > 0)
   const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a)
   const all = ms.reduce((a, b) => (a / divisor(a, b)) * b, 1) / 1000
-  return all > longest && all <= 600 ? `; all of them begin anew together every ${short(all)}` : ''
+  return all > longest && all <= 600
+    ? `; all of them begin anew together every ${short(all)}: a video of so long repeats without a jump`
+    : ''
 }

@@ -34,9 +34,12 @@ async function ofDrawing(name: string, text: string, host: Host): Promise<Built>
     ...(motion && { moves: true }),
     ...(motion?.seconds !== undefined && { lasts: () => ({ seconds: motion.seconds!, goesOn: true as const }) }),
     look(look, frame) {
-      const at = secondOf(look)
+      // Without a second: when what builds itself up is done, so that the picture is not an empty one.
+      const [asked, rest] = [secondOf(look), motion?.settled ?? 0]
+      const at = 'at' in look ? asked : rest
       motion?.seek(at)
-      return taken(stage, frame, 'white', motion && !('at' in look))
+      const where = rest > 0 ? `second ${short(rest)}, where what moves once has come to rest` : 'second 0'
+      return taken(stage, frame, 'white', motion && !('at' in look) ? where : undefined)
     },
   }
 }
@@ -54,14 +57,15 @@ async function ofClip(name: string, page: ReturnType<typeof clipPage> & object, 
       await stage.show(svg).ready
       const missing =
         at > seconds ? [`second ${short(at)}: it is over at ${short(seconds)} s, and this is its end.`] : []
-      return { ...(await taken(stage, frame, paper, !('at' in look))), missing }
+      return { ...(await taken(stage, frame, paper, 'at' in look ? undefined : 'second 0')), missing }
     },
   }
 }
 
-async function taken(stage: Stage, frame: Frame, paper: string, begins = false): Promise<Taken> {
+/** `where`: the second nobody asked for, said with how to ask for another. */
+async function taken(stage: Stage, frame: Frame, paper: string, where?: string): Promise<Taken> {
   const picture = await stage.photograph({ ...frame, background: frame.background ?? paper })
-  return { picture, says: begins ? ['second 0; another one with at (--at 1.5, rows: [{at: 1.5}])'] : [] }
+  return { picture, says: where ? [`${where}; another one with at (--at 1.5, rows: [{at: 1.5}])`] : [] }
 }
 
 function secondOf({ at = 0, ...others }: Look): number {

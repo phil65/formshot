@@ -136,7 +136,7 @@ An SVG that moves by itself (SMIL like `<animateMotion>`, or CSS `@keyframes` in
 [formmotion](https://github.com/phil65/formmotion):
 
 ```bash
-formshot arch.svg -o arch.png                  # in its own size; one that moves at second 0
+formshot arch.svg -o arch.png                  # in its own size; one that builds itself up when that is done
 formshot arch.svg --at 0.4,1.5 -o arch.png     # these seconds, below each other
 formshot arch.svg --clip 0..3 -o arch.mp4      # a video, and arch.stills.png
 formshot intro.html -o intro.mp4               # the page `formmotion intro.clip.js` has written: all of it, as it is meant
@@ -152,8 +152,8 @@ title: One pool, many agents
 texts: One pool, many agents | Web UI | CLI | IDE plugin | agentpool | router | Claude | Codex | Gemini
 ```
 
-- **Time is set, not waited for**: the same second is the same picture. A drawing that builds itself up may be empty at second 0:
-  look at the second at which it is done, which the facts name.
+- **Time is set, not waited for**: the same second is the same picture. Without a second a drawing is shown when what moves
+  only once has come to rest, so one that builds itself up is whole; the facts name that second. A clip page is at second 0.
 - Without `--clip`, `-o x.mp4` goes until everything has moved once (a video that repeats without a jump needs the longer time
   that the facts name). A clip page has its own size, length and frames a second, and is never longer.
 - When something begins with something else (`begin="a.end"`) the length isn't known, and `--clip` has to say it.
