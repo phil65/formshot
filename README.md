@@ -12,6 +12,7 @@ formshot '{body: {build: woman}}' --view front,face -o p.png
 formshot anna.person.yaml bruno.person.yaml --pose stand,sit
 formshot scene.ts --size 1400x900
 formshot anna.person.yaml --view side --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
+formshot tour.film.yaml -o tour.mp4
 ```
 
 It prints the absolute path of the picture, then the facts:
@@ -24,7 +25,7 @@ things: table, chair, stove
 - south-east: outside, seen from the south-east, all of it
 - chair: outside, seen from the north, close; MISSING "chair" is behind a wall or roof here: look from another side …
 1.9 s: scene was there, 2 pictures 1.9 s
-ANGLE (AMD, AMD Radeon 780M Graphics …); Google Chrome 159.0; formhouse 0.9.1, three 0.188.0
+ANGLE (AMD, AMD Radeon 780M Graphics …); Google Chrome 159.0; formhouse 0.12.0, three 0.188.0
 ```
 
 A file with errors is not drawn: the message says what to write instead. `--json` gives the facts as data.
@@ -82,9 +83,51 @@ moment `--at 1.25` is cheaper. Every frame is drawn for its second and not filme
   bruno.person.yaml --order … --clip 0..3`. Several views are in the same video, too.
 - **A page** has to `export const build`, whose answer says `moves: true`; its `look` gets the second as `at`
   ([docs/design.md](docs/design.md), "A page that moves").
-- **Houses** have no clips yet.
+- **Houses** have films, see below.
 - `.mp4` is H.264, which only Google Chrome writes; `.webm` is VP9 and always works. Without `-o` it is an MP4 where that is
   possible. Two billion pixels in 3600 frames are the most: 32 seconds of 1920 x 1080 at 30 a second.
+
+## Films of a house
+
+A film is a text that says where the camera goes, and what changes meanwhile:
+
+```yaml
+# tour.film.yaml
+version: 1
+show: villa.house.json # beside the film
+size: [1280, 720] # left out: 1920 x 1080
+in: 0.8 # seconds out of black, and into black at the end
+out: 1
+shots:
+  - keys:
+      - { focus: house, from: south-west, height: 4 }
+      - { orbit: 90, seconds: 6, say: Our garden house }
+  - blend: 0.8
+    keys:
+      - { at: [2, -3.5, 1.6], look: front-door }
+      - { at: [2, 1, 1.6], look: table, seconds: 4 }
+things:
+  - { what: roof, shot: 1, after: 3, seconds: 2, to: { opacity: 0, up: 2 } }
+```
+
+```bash
+formshot tour.film.yaml -o tour.mp4                             # all of it, 24 frames a second
+formshot villa.house.json --film tour.film.yaml --clip 4..8     # a part of it, of a house named here
+formshot tour.film.yaml --at 4.5,12 -o look.png                 # single seconds, as pictures
+formshot villa.house.json --film '[{focus: house, from: south-west}, {orbit: 180, seconds: 8}]' -o around.mp4
+```
+
+The last one is the short way to a flight: the keys as they are, without a file. A second key can as well be another place
+(`{focus: front-door, from: south, seconds: 4}`).
+
+Shots, keys and things are formhouse's own words, those of its `film()`; `filmGuide()` of `formhouse/agent` has all of them.
+formhouse draws the frames, too, with blends, fades, doors that open for the camera, and the words (`say`) at the lower edge.
+A film with an error is not drawn, and every shot that has one is named. The facts say what else is wrong with it: through which
+wall the camera goes and when, where it is too fast, which change nobody sees, and from which second to which it is nearly
+black. The stills are its keys, up to sixteen; when it has few, some in between. `--film "A tour"` plays one that the house keeps itself (`films` in its file).
+
+A film of 30 seconds in 1280 x 720 takes a graphics card 10 to 60 seconds, by the size of the house. Software needs one to six
+seconds for each frame: there take a rate like `--fps 2` for a look at all of it, or single seconds (`--at`).
 
 ## Which kind, which version
 
@@ -110,7 +153,10 @@ start, the bundle and the build. It is for this user only and ends after ten min
 `formshot mcp` is a server over stdio with one tool, `take_picture`: the picture and the facts. The picture is made for a
 model: at most 1568 pixels on its long side (`longest`), and JPEG where a PNG would be large. `save` writes the whole one as
 PNG. With `clip: {to: 3}` the picture is the stills, and the text has the path of the video: `save`, or a
-temporary file. Of those the last ten stay, until the server ends.
+temporary file. Of those the last ten stay, until the server ends. A film is `{what: villa.house.json, film: tour.film.yaml}`.
+
+Codex's sandbox lets no program listen on a socket, so neither the command, nor its daemon, nor a browser starts in it: there
+use the MCP server, which Codex starts outside.
 
 ```json
 { "mcpServers": { "formshot": { "command": "bunx", "args": ["formshot", "mcp"] } } }

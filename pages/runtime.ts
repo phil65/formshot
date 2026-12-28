@@ -88,14 +88,14 @@ function write(pen: Pen, text: string, { x, y, width, line }: { x: number; y: nu
 /** `looks`: for each cell its own. */
 async function paint(pen: Pen, built: Built, plan: Plan, looks: Look[], frame: (cell: number) => Partial<Frame>) {
   const { width, height } = plan.size
-  const pictures: Sheet['pictures'] = []
+  const pictures: (Sheet['pictures'][number] & { dark: boolean })[] = []
   for (const [i, { label, x, y }] of plan.cells.entries()) {
     const began = performance.now()
     const given = { width, height, all: looks, ...(plan.background && { background: plan.background }), ...frame(i) }
-    const { picture, says = [], missing = [] } = await built.look(looks[i]!, given)
+    const { picture, says = [], missing = [], dark = false } = await built.look(looks[i]!, given)
     pen.drawImage(picture, x, y, width, height)
     if (plan.line) write(pen, label, { x, y: y + height, width, line: plan.line })
-    pictures.push({ seconds: (performance.now() - began) / 1000, says, missing })
+    pictures.push({ seconds: (performance.now() - began) / 1000, says, missing, dark })
   }
   return pictures
 }
@@ -103,7 +103,8 @@ async function paint(pen: Pen, built: Built, plan: Plan, looks: Look[], frame: (
 async function sheet(built: Built, plan: Plan): Promise<Sheet> {
   const pen = paper(plan.width, plan.height, plan.background)
   const looks = plan.cells.map(({ look }) => look)
-  const pictures = await paint(pen, built, plan, looks, () => ({}))
+  const painted = await paint(pen, built, plan, looks, () => ({}))
+  const pictures = painted.map(({ dark, ...one }) => (dark ? { ...one, says: [...one.says, 'nearly black'] } : one))
   return { png: await base64(await pngOf(pen.canvas)), pictures }
 }
 
@@ -131,6 +132,7 @@ async function clip(built: Built, plan: ClipPlan): Promise<Film> {
     const all = looks.flat()
     const runs = sheet.cells.map((_, cell) => ({ fps, signal, looks: looks.map((one) => one[cell]!) }))
     const pictures: Sheet['pictures'] = sheet.cells.map(() => ({ seconds: 0, says: [], missing: [] }))
+    const dark: [number, number][] = []
     for (let i = 0; i < frames; i++) {
       const began = performance.now()
       // A picture may be clear in places: the frame before would show through. A video has no clear background, either.
@@ -147,6 +149,7 @@ async function clip(built: Built, plan: ClipPlan): Promise<Film> {
       await film.add(pen.canvas, i)
       times.drawing += done - began
       times.encoding += performance.now() - done
+      if (drawn.some((one) => one.dark)) lengthen(dark, from + i / fps, from + (i + 1) / fps)
       drawn.forEach((one, cell) => tell(pictures[cell]!, one, i === 0))
       await breathe()
       signal.throwIfAborted()
@@ -160,13 +163,20 @@ async function clip(built: Built, plan: ClipPlan): Promise<Film> {
     signal.throwIfAborted()
     video = file
     return {
-      ...{ png, pictures, format, codec, bytes: file.size },
+      ...{ png, pictures, format, codec, bytes: file.size, ...(dark.length && { dark }) },
       seconds: { drawing: times.drawing / 1000, encoding: times.encoding / 1000 },
     }
   } catch (error) {
     await film.cancel().catch(() => {})
     throw error
   }
+}
+
+/** The stretch that ends where this frame begins goes on, else a new one begins. */
+function lengthen(stretches: [number, number][], from: number, to: number): void {
+  const last = stretches.at(-1)
+  if (last && from - last[1] < 1e-6) last[1] = to
+  else stretches.push([from, to])
 }
 
 /** What the first frame says, and what is missing in any: a line that counts along would come with every frame. */
@@ -202,9 +212,19 @@ export function begin(load: () => Promise<unknown>): void {
         const { build } = await entry
         if (typeof build === 'function') built = await build(input, { options, file })
         else await drawn()
-        const { says = [], warnings = [], rows = [{}], moves = false } = built ?? {}
-        const summary: Summary = { looks: built !== undefined, moves, renderer: rendererName(), says, warnings, rows }
+        const { says = [], warnings = [], rows = [{}], moves = false, lasts } = built ?? {}
+        const knows = { looks: built !== undefined, moves, lasts: lasts !== undefined }
+        const summary: Summary = { ...knows, renderer: rendererName(), says, warnings, rows }
         return summary
+      } catch (error) {
+        return failure(error)
+      }
+    },
+    async lasts(looks) {
+      try {
+        const all = []
+        for (const look of looks) all.push(await built!.lasts!(look))
+        return all
       } catch (error) {
         return failure(error)
       }

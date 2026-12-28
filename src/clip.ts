@@ -10,6 +10,8 @@ const MOST_FRAMES = 3600
 /** Of all frames together: 32 seconds of 1920 x 1080 at 30 a second. */
 const MOST_PIXELS = 2_000_000_000
 const STILLS = 8
+/** Of a clip that says itself which are worth a look. */
+const MOMENTS = 16
 /** Of the sheet of stills: models look at about 1568. */
 const WIDE = 1600
 const TALL = 3200
@@ -35,9 +37,13 @@ export interface ClipPlan {
   stills: { width: number; height: number; size: { width: number; height: number }; line: number; cells: Still[] }
 }
 
+export const NO_END = 'A clip needs the second it goes to: --clip 0..3 (clip: {to: 3}).'
 const LESS = 'ask for fewer seconds, a lower fps, or smaller pictures (width, height)'
 
-export function framesOf({ from, to, fps }: Clip): number {
+/** A clip that knows its end. */
+export type Span = Clip & { to: number }
+
+export function framesOf({ from, to, fps }: Span): number {
   const frames = Math.round((to - from) * fps)
   if (frames < 2)
     throw new ShotError(`A clip from ${from} to ${to} s at ${fps} a second has no two frames: make it longer.`)
@@ -48,10 +54,27 @@ export function framesOf({ from, to, fps }: Clip): number {
 /** The second a frame shows. */
 export const secondOf = ({ from, fps }: { from: number; fps: number }, frame: number): number => from + frame / fps
 
+/** Until its end, and not beyond: `lasts` are the seconds of what is shown, when it has an end. */
+export function spanOf(clip: Clip, lasts: number | undefined): Span {
+  const { from, to = lasts } = clip
+  if (to === undefined) throw new ShotError(NO_END)
+  if (lasts === undefined) return { ...clip, to }
+  if (from >= lasts)
+    throw new ShotError(`The film is over at ${lasts.toFixed(2)} s: begin before that, not at ${from}.`)
+  return { ...clip, to: Math.min(to, lasts) }
+}
+
+/**
+ * How many seconds all of it may take when nobody said: a frame of a person takes software up to about a second on a busy
+ * computer, and one of a large house, with all its shadows, five.
+ */
+export const timeFor = (frames: number, { heavy = false }: { heavy?: boolean } = {}): number =>
+  Math.min(3600, 60 + frames * (heavy ? 10 : 1))
+
 const even = (pixels: number) => pixels + (pixels % 2)
 
-/** `rows`: of the scene and of the job, as for a sheet. A video has even sides: its colours have half the size. */
-export function planClip(job: Job, clip: Clip, rows: Look[]): ClipPlan {
+/** `rows`: of the scene and of the job, as for a sheet. `moments`: seconds to have stills of. A video has even sides: its colours have half the size. */
+export function planClip(job: Job, clip: Span, rows: Look[], moments: number[] = []): ClipPlan {
   // Those who move are beside each other: a column of people would be a video nobody can watch.
   const across = job.across ?? rows.length > 1
   const sheet = planSheet({ ...job, rows, across, width: even(job.width), height: even(job.height) })
@@ -64,20 +87,54 @@ export function planClip(job: Job, clip: Clip, rows: Look[]): ClipPlan {
     )
   }
   const { from, fps, format } = clip
-  return { sheet, from, fps, frames, ...(format && { format }), stills: stillsOf(sheet, clip, frames) }
+  return {
+    sheet,
+    from,
+    fps,
+    frames,
+    ...(format && { format }),
+    stills: stillsOf(sheet, clip, shownOf(clip, frames, moments)),
+  }
 }
 
-/** Evenly spaced, the first and the last frame among them; four in a line, or two that are wide. */
-function stillsOf({ width, height }: Plan, clip: Clip, frames: number): ClipPlan['stills'] {
-  const count = Math.min(STILLS, frames)
+/** `count` of a list, evenly spaced, the first and the last among them. */
+const some = <T>(list: T[], count: number): T[] =>
+  Array.from({ length: count }, (_, i) => list[Math.round((i * (list.length - 1)) / (count - 1))]!)
+
+/** With more of them where the next one is farthest away, up to as many as any clip has. */
+function filled(shown: number[]): number[] {
+  const all = [...shown]
+  while (all.length > 1 && all.length < STILLS) {
+    const gaps = all.slice(1).map((frame, i) => frame - all[i]!)
+    const widest = Math.max(...gaps)
+    if (widest < 2) break
+    const at = gaps.indexOf(widest)
+    all.splice(at + 1, 0, all[at]! + Math.round(widest / 2))
+  }
+  return all
+}
+
+/** The frames that are stills. */
+function shownOf({ from, fps }: Span, frames: number, moments: number[]): number[] {
+  const near = moments
+    .map((second) => Math.round((second - from) * fps))
+    .filter((frame) => frame >= 0 && frame < frames)
+  const said = filled([...new Set(near)].sort((a, b) => a - b))
+  if (said.length > 1) return some(said, Math.min(MOMENTS, said.length))
+  const all = Array.from({ length: frames }, (_, frame) => frame)
+  return some(all, Math.min(STILLS, frames))
+}
+
+/** Four in a line, or two that are wide. */
+function stillsOf({ width, height }: Plan, clip: Clip, shown: number[]): ClipPlan['stills'] {
+  const count = shown.length
   const columns = Math.min(count, width > height * 2 ? 2 : 4)
   const lines = Math.ceil(count / columns)
   const scale = Math.min(1, WIDE / columns / width, (TALL / lines - LINE) / height)
   const scaled = (side: number) => Math.max(1, Math.floor(side * scale))
   const size = { width: scaled(width), height: scaled(height) }
   const tall = size.height + LINE
-  const cells = Array.from({ length: count }, (_, i): Still => {
-    const frame = Math.round((i * (frames - 1)) / (count - 1))
+  const cells = shown.map((frame, i): Still => {
     const label = `${secondOf(clip, frame).toFixed(2)} s`
     return { frame, label, x: (i % columns) * size.width, y: Math.floor(i / columns) * tall }
   })

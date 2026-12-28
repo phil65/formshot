@@ -1,7 +1,7 @@
 /** Draws jobs: opens the browsers, and keeps the scenes for the next look at them. */
 import { type Opened, openBrowser } from './browser.js'
 import { type Bundle, Bundles } from './bundle.js'
-import { type ClipPlan, planClip, secondOf } from './clip.js'
+import { type ClipPlan, planClip, secondOf, spanOf, timeFor } from './clip.js'
 import { deadline, Late, Queue, until } from './queue.js'
 import { rowsOf, planSheet } from './sheet.js'
 import { type Film, Gone, PageError, Scene } from './scene.js'
@@ -13,6 +13,32 @@ export interface StudioOptions {
   scenes?: number
   /** So many jobs at once. Default 3: one that hangs doesn't hold up all others. */
   jobs?: number
+}
+
+/** The seconds a job may take: those that were asked for, else as many as what it turns out to be needs. */
+class Time {
+  seconds: number
+  #deadline: ReturnType<typeof deadline>
+
+  constructor(private readonly asked: number | undefined) {
+    this.seconds = asked ?? USUAL
+    this.#deadline = deadline(this.seconds * 1000)
+  }
+
+  get signal(): AbortSignal {
+    return this.#deadline.signal
+  }
+
+  /** From now on. */
+  allow(seconds: number): void {
+    if (this.asked !== undefined) return
+    this.seconds = seconds
+    this.#deadline.again(seconds * 1000)
+  }
+
+  clear(): void {
+    this.#deadline.clear()
+  }
 }
 
 /** Nobody's mistake: whoever asked can ask another studio. */
@@ -37,6 +63,8 @@ interface Entry {
 
 /** When all the jobs with it are pushed out again and again there is something else wrong. */
 const TRIES = 3
+/** Seconds for everything after the queue. */
+const USUAL = 60
 
 const seconds = (since: number) => (performance.now() - since) / 1000
 const rounded = (value: number) => Math.round(value * 1000) / 1000
@@ -65,17 +93,17 @@ export class Studio {
   async shoot(job: Job, signal?: AbortSignal): Promise<Shot> {
     const wanted = AbortSignal.any([this.#closing.signal, ...(signal ? [signal] : [])])
     return this.#queue.run(async () => {
-      const { signal: late, clear } = deadline(job.timeout * 1000)
+      const time = new Time(job.timeout)
       try {
         for (let tries = 1; ; tries++) {
           try {
-            return await this.#draw(job, AbortSignal.any([wanted, late]), late)
+            return await this.#draw(job, AbortSignal.any([wanted, time.signal]), time)
           } catch (error) {
             if (!(error instanceof Gone) || tries === TRIES) throw error
           }
         }
       } finally {
-        clear()
+        time.clear()
       }
     }, wanted)
   }
@@ -88,7 +116,8 @@ export class Studio {
     await Promise.all(browsers.map((one) => one.then(({ browser }) => browser.close()).catch(() => {})))
   }
 
-  async #draw(job: Job, signal: AbortSignal, late: AbortSignal): Promise<Shot> {
+  async #draw(job: Job, signal: AbortSignal, time: Time): Promise<Shot> {
+    const { signal: late } = time
     const began = performance.now()
     const times: Facts['seconds'] = { pictures: 0, total: 0 }
     let entry: Entry | undefined
@@ -110,8 +139,20 @@ export class Studio {
       if (job.clip) refuseStill(job, scene)
       else if (!summary.looks) refuseViews(job)
       const rows = rowsOf(summary.rows, job.rows)
-      const clip = job.clip && planClip(job, job.clip, rows)
-      const plan = clip?.sheet ?? planSheet({ ...job, rows })
+      const still = planSheet({ ...job, rows })
+      const looks = still.cells.map(({ look }) => look)
+      const lasting = job.clip ? await scene.lasts(looks, signal, late) : []
+      const ends = lasting.length ? Math.max(...lasting.map((one) => one.seconds)) : undefined
+      const clip =
+        job.clip &&
+        planClip(
+          job,
+          spanOf(job.clip, ends),
+          rows,
+          lasting.flatMap((one) => one.moments ?? []),
+        )
+      if (clip) time.allow(timeFor(clip.frames, { heavy: lasting.length > 0 && !browser.card }))
+      const plan = clip?.sheet ?? still
       const started = performance.now()
       const film = clip && (await scene.film(clip, signal, late))
       const { png, pictures } = film ?? (await scene.take(plan, signal, late))
@@ -126,17 +167,18 @@ export class Studio {
         seconds: Object.fromEntries(
           Object.entries(times).map(([key, time]) => [key, rounded(time)]),
         ) as Facts['seconds'],
-        ...{ scene: summary.says, warnings: summary.warnings },
+        ...{ scene: [...summary.says, ...lasting.flatMap((one) => one.says ?? [])] },
+        warnings: [...summary.warnings, ...lasting.flatMap((one) => one.warnings ?? [])],
         pictures: pictures.map((one, i) => {
           const { label, look } = plan.cells[i]!
           return { label, look, ...one, seconds: rounded(one.seconds) }
         }),
-        ...{ console: scene.console, notes: [...browser.notes, ...(film ? clipNotes(job, film) : [])] },
+        ...{ console: scene.console, notes: [...browser.notes, ...(film ? clipNotes(job, film, ends) : [])] },
       }
       return { png: Buffer.from(png, 'base64'), facts, ...(film && { video: film.video }) }
     } catch (error) {
       if (this.#closing.signal.aborted) throw this.#closing.signal.reason
-      if (error instanceof Late) throw new ShotError(tooLong(job, entry?.scene))
+      if (error instanceof Late) throw new ShotError(tooLong(job, time.seconds, entry?.scene))
       if (error instanceof PageError && opened) {
         // The page hears of it a little earlier than the browser's end is known.
         await Bun.sleep(100)
@@ -247,7 +289,7 @@ function refuseStill({ name }: Job, { summary }: Scene): void {
   )
 }
 
-function clipFacts(plan: ClipPlan, { format, codec, bytes, seconds }: Film): ClipFacts {
+function clipFacts(plan: ClipPlan, { format, codec, bytes, seconds, dark }: Film): ClipFacts {
   const { sheet, from, fps, frames, stills } = plan
   return {
     ...{
@@ -263,11 +305,15 @@ function clipFacts(plan: ClipPlan, { format, codec, bytes, seconds }: Film): Cli
     bytes,
     seconds: { drawing: rounded(seconds.drawing), encoding: rounded(seconds.encoding) },
     stills: stills.cells.map(({ frame }) => rounded(secondOf(plan, frame))),
+    ...(dark && { dark: dark.map(([from, to]) => [rounded(from), rounded(to)] as [number, number]) }),
   }
 }
 
-function clipNotes({ clip, width, height }: Job, { format }: Film): string[] {
+function clipNotes({ clip, width, height }: Job, { format }: Film, ends: number | undefined): string[] {
   return [
+    ...(ends !== undefined && clip!.to !== undefined && clip!.to > ends + 0.005
+      ? [`The film is over at ${ends.toFixed(2)} s, and so is the clip.`]
+      : []),
     ...(!clip!.format && format === 'webm'
       ? ['WebM and not MP4: this browser writes no H.264, or none this large. Google Chrome does.']
       : []),
@@ -284,7 +330,7 @@ function keyOf(job: Job, bundle: Bundle): string {
     .digest('hex')
 }
 
-function tooLong({ timeout, name, clip }: Job, scene: Scene | undefined): string {
+function tooLong({ name, clip }: Job, timeout: number, scene: Scene | undefined): string {
   const lines = scene?.console.length ? `\nThe page wrote:\n${scene.console.join('\n')}` : ''
   if (scene)
     return `${clip ? 'The clip' : 'The pictures'} of ${name} took more than ${timeout} s: ask for ${clip ? 'fewer seconds, a lower fps, smaller pictures,' : 'fewer or smaller ones,'} or a longer timeout.${lines}`

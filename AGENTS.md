@@ -29,8 +29,10 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
   page with one thing in it), `page-files.ts` (all a page can load; `root-of.ts`: from which folder), `sheet.ts` (where each picture goes, labels).
 - `src/clip.ts`: which frames and stills a clip has, and its bounds. `src/video.ts`: the files of an answer.
   `src/temporary.ts`: the names of clips that nobody named.
+- `src/film.ts`: a film file as far as it is not the house's matter: what it shows, its size. `src/read.ts`: texts and files.
 - `pages/`: code for the browser, shipped as it is. `runtime.ts` is in every page; `film.ts` (the encoder) is a script of its own
-  that only a page with a clip loads, and a daemon bundles it once: after a change there stop it; `house.ts` and `person.ts` are the kinds.
+  that only a page with a clip loads, and a daemon bundles it once: after a change there stop it; `house.ts` and `person.ts` are the kinds, `house-film.ts`
+  plays formhouse's films.
 - `src/daemon/`: `place.ts` (the socket), `lock.ts` (only one daemon), `server.ts`, `client.ts` (asks, and starts one), `protocol.ts`.
 - `src/shoot.ts`: with the daemon or without. `src/facts.ts`: the facts as text. `src/mcp.ts` with `src/for-model.ts` (the size of
   its picture), `src/cli.ts`.

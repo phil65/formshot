@@ -1,43 +1,19 @@
 /** From what somebody writes to a job: reads the files, finds the kind, and says what is wrong with it. */
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
-import { parse } from 'yaml'
-import { FPS, framesOf } from './clip.js'
+import { FPS, framesOf, NO_END } from './clip.js'
 import type { Look } from './contract.js'
+import { clipWished, type Film, filmFirst, readFilm, shownBy } from './film.js'
 import { type Kind, kindNamed, KINDS } from './kinds.js'
+import { isRecord, isText, pathOf, readText } from './read.js'
 import { placeOf } from './root-of.js'
-import { messageOf, ShotError } from './shot-error.js'
+import { ShotError } from './shot-error.js'
 import type { Clip, Job, Request } from './types.js'
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 interface Given {
   /** Its file; none when the text itself was given. */
   path?: string
   data?: unknown
-}
-
-/** Whether a word is the thing itself and not the name of its file. */
-export const isText = (word: string): boolean => /^\s*[{[]/.test(word) || word.includes('\n')
-
-export function readText(text: string, name: string): unknown {
-  try {
-    return parse(text)
-  } catch (error) {
-    throw new ShotError(`${name} can't be read as YAML or JSON: ${messageOf(error)}`)
-  }
-}
-
-function pathOf(word: string, cwd: string): string {
-  const path = resolve(cwd, word)
-  if (!existsSync(path)) {
-    throw new ShotError(
-      `There is no file ${path}. Give a path, or the text itself in braces: '{body: {build: woman}}'.`,
-    )
-  }
-  if (!statSync(path).isFile()) throw new ShotError(`${path} is a folder: name the file in it.`)
-  return path
 }
 
 const isCode = (path: string) => kindNamed('page')!.file.test(path)
@@ -104,6 +80,7 @@ const FIELDS: Record<keyof Request, 'any' | 'string' | 'boolean' | 'record'> = {
   ...{
     what: 'any',
     kind: 'string',
+    film: 'any',
     views: 'any',
     rows: 'any',
     clip: 'record',
@@ -136,12 +113,13 @@ function checkFields(request: Record<string, unknown>): void {
 
 const CLIP_FIELDS = ['from', 'to', 'fps', 'format']
 
-function clipOf({ clip, views, rows }: Request, { name, still }: Kind): Clip | undefined {
+function clipOf(request: Request, { name }: Kind): Clip | undefined {
+  const { film, views, rows } = request
+  const clip = clipWished(request)
   if (clip === undefined) return undefined
-  if (still) throw new ShotError(still)
   const strange = Object.keys(clip).find((key) => !CLIP_FIELDS.includes(key))
   if (strange) throw new ShotError(`A clip has no "${strange}". There are: ${CLIP_FIELDS.join(', ')}, like {to: 3}.`)
-  if (clip.to === undefined) throw new ShotError('A clip needs the second it goes to: --clip 0..3 (clip: {to: 3}).')
+  if (clip.to === undefined && film === undefined) throw new ShotError(NO_END)
   if (clip.format !== undefined && !['mp4', 'webm'].includes(clip.format))
     throw new ShotError(`The format of a clip is mp4 or webm, not ${JSON.stringify(clip.format)}.`)
   if ([views, rows].flat().some((look) => isRecord(look) && look.at !== undefined))
@@ -149,12 +127,33 @@ function clipOf({ clip, views, rows }: Request, { name, still }: Kind): Clip | u
   const second: [number, number] = [0, 86_400]
   const wanted = {
     from: numberIn(clip.from, 'clip.from', 0, second),
-    to: numberIn(clip.to, 'clip.to', 0, second),
+    ...(clip.to !== undefined && { to: numberIn(clip.to, 'clip.to', 0, second) }),
     fps: numberIn(clip.fps, 'clip.fps', FPS, [1, 120]),
     ...(clip.format && { format: clip.format }),
   }
-  framesOf(wanted)
+  if (wanted.to !== undefined) framesOf({ ...wanted, to: wanted.to })
   return wanted
+}
+
+/** A film is a view: the camera is where the film has it. */
+function viewsOf({ views }: Request, film: Film | undefined, { name, films }: Kind): Look[] {
+  if (!film) return lookList(views, 'views') ?? [{}]
+  if (!films)
+    throw new ShotError(
+      `A ${name} has no films, only a house has: people move by orders (--order 'go: {to: [0, 0, 3]}' --clip 0..3).`,
+    )
+  if (views !== undefined)
+    throw new ShotError(
+      'A film has its own camera: leave out the views (--view), or the film. Its keys say from where one looks.',
+    )
+  return [{ film: film.data, label: 'film' }]
+}
+
+/** Of a film as it says, and smaller where several of its seconds are pictures on one sheet. */
+function sizeOf(film: Film | undefined, clip: Clip | undefined, { width, height }: Kind): [number, number] {
+  if (!film) return [width, height]
+  const scale = clip ? 1 : Math.min(1, width / film.size[0])
+  return [Math.round(film.size[0] * scale), Math.round(film.size[1] * scale)]
 }
 
 function libIn(lib: string, cwd: string): string {
@@ -163,9 +162,19 @@ function libIn(lib: string, cwd: string): string {
   throw new ShotError(`There is no folder ${folder} to take the libraries from.`)
 }
 
+/** The film is read, and `what` is the file it shows when only the film was given. */
+function shownIn({ film: given, ...request }: Request, cwd: string): Request & { film?: Film } {
+  if (given === undefined) return request
+  const film = readFilm(given, cwd)
+  const none = [request.what].flat().every((one) => one === undefined || one === null || one === '')
+  const root = request.root === undefined ? undefined : resolve(cwd, request.root)
+  return { ...request, film, ...(none && { what: shownBy(film, root) }) }
+}
+
 /** `cwd`: what relative paths start from. */
-export function readRequest(request: Request, cwd = process.cwd()): Job {
-  checkFields(request as unknown as Record<string, unknown>)
+export function readRequest(asked: Request, cwd = process.cwd()): Job {
+  checkFields(asked as unknown as Record<string, unknown>)
+  const { film, ...request } = shownIn(filmFirst(asked), cwd)
   const what = Array.isArray(request.what) ? request.what : [request.what]
   if (!what.length || what.some((one) => one === undefined || one === null || one === '')) {
     throw new ShotError('Say what to draw: a file, or the text itself in braces.')
@@ -179,7 +188,9 @@ export function readRequest(request: Request, cwd = process.cwd()): Job {
   if (!kind.entry && !(first.path && isCode(first.path))) {
     throw new ShotError(`A page is a file with code (.ts, .js), not ${first.path ?? 'a text'}.`)
   }
-  const clip = clipOf(request, kind)
+  const views = viewsOf(request, film, kind)
+  const clip = clipOf({ ...request, film }, kind)
+  const [width, height] = sizeOf(film, clip, kind)
   return {
     kind: kind.name,
     entry: kind.entry ?? first.path!,
@@ -191,18 +202,17 @@ export function readRequest(request: Request, cwd = process.cwd()): Job {
       request.root === undefined ? undefined : resolve(cwd, request.root),
     ),
     options: request.options ?? {},
-    views: lookList(request.views, 'views') ?? [{}],
+    views,
     rows: lookList(request.rows, 'rows') ?? [{}],
     ...(clip && { clip }),
-    width: Math.round(numberIn(request.width, 'width', kind.width, [16, 8192])),
-    height: Math.round(numberIn(request.height, 'height', kind.height, [16, 8192])),
+    width: Math.round(numberIn(request.width, 'width', width, [16, 8192])),
+    height: Math.round(numberIn(request.height, 'height', height, [16, 8192])),
     ...(request.background !== undefined && { background: request.background }),
     ...(request.labels !== undefined && { labels: request.labels }),
     ...(request.across !== undefined && { across: request.across }),
     ...(request.wrap !== undefined && { wrap: Math.round(numberIn(request.wrap, 'wrap', 1, [1, 1000])) }),
     ...(request.lib !== undefined && { lib: libIn(request.lib, cwd) }),
     software: request.software ?? false,
-    // A frame in software takes up to about a second.
-    timeout: numberIn(request.timeout, 'timeout', Math.min(3600, 60 + (clip ? framesOf(clip) : 0)), [1, 3600]),
+    ...(request.timeout !== undefined && { timeout: numberIn(request.timeout, 'timeout', 60, [1, 3600]) }),
   }
 }

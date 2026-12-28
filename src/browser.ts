@@ -17,6 +17,8 @@ export interface Opened {
   /** `Google Chrome 159.0` or `headless shell 151.0`. */
   name: string
   renderer: string
+  /** A graphics card draws. */
+  card: boolean
   /** Why it is another one than asked for. */
   notes: string[]
 }
@@ -69,7 +71,7 @@ async function launch({ name, options }: Way): Promise<Opened> {
     })
     await page.close()
     if (!renderer) throw new Error('it has no WebGL')
-    return { browser, name: `${name} ${browser.version()}`, renderer, notes: [] }
+    return { browser, name: `${name} ${browser.version()}`, renderer, card: !NO_CARD.test(renderer), notes: [] }
   } catch (error) {
     await browser.close()
     throw error
@@ -90,7 +92,7 @@ export async function openBrowser(software: boolean): Promise<Opened> {
   if (!software) {
     try {
       const card = await launch({ name: 'Google Chrome', options: { channel: 'chrome', args: CARD } })
-      if (!NO_CARD.test(card.renderer)) return card
+      if (card.card) return card
       await card.browser.close()
       notes.push(`Drawn in software: Chrome found no graphics card here, only "${card.renderer}".`)
     } catch (error) {

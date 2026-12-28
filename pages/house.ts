@@ -15,6 +15,7 @@ import type { ViewTarget } from 'formhouse/agent'
 import { FOV, resolve, sees, Stage } from 'formhouse/view'
 import { PerspectiveCamera, Raycaster } from 'three'
 import type { Build, Frame, Look, Taken } from '../src/contract.js'
+import { Films } from './house-film.js'
 import { assertAlive } from './webgl.js'
 
 type Target = ViewTarget & { view: string }
@@ -59,8 +60,14 @@ export const build: Build = async (input, host) => {
   const problems = checkHouse(written, { files, props: of })
   refuse(problems)
   const stage = new Stage(house, { files })
+  const films = new Films(stage)
   return {
-    look: (look, frame) => take(stage, look, frame),
+    moves: true,
+    lasts: (look) => films.lasts(look),
+    look(look, frame) {
+      assertAlive(stage.renderer.getContext())
+      return look.film === undefined ? take(stage, look, frame) : films.look(look, frame)
+    },
     says: whatIsThere(house),
     warnings: warningLines(problems as Parameters<typeof warningLines>[0]),
   }
@@ -72,7 +79,12 @@ function whatIsThere(house: House): string[] {
     ({ id, rooms }) => `${id}${rooms.length ? ` (${rooms.map((one) => one.id).join(', ')})` : ''}`,
   )
   const things = house.objects.map(({ id }) => id)
-  return [`floors (rooms): ${listed(floors) || 'none'}`, ...(things.length ? [`things: ${listed(things)}`] : [])]
+  const films = (house.films ?? []).map(({ id }) => id)
+  return [
+    `floors (rooms): ${listed(floors) || 'none'}`,
+    ...(things.length ? [`things: ${listed(things)}`] : []),
+    ...(films.length ? [`films: ${listed(films)}`] : []),
+  ]
 }
 
 // ── From where ──────────────────────────────────────────────────────────────
@@ -128,7 +140,6 @@ function targetOf(house: House, look: Look): Target {
 // ── The picture ─────────────────────────────────────────────────────────────
 
 async function take(stage: Stage, look: Look, frame: Frame): Promise<Taken> {
-  assertAlive(stage.renderer.getContext())
   const target = targetOf(stage.house, look)
   if (target.alone)
     return { picture: await alone(stage, target.focus!, frame), says: ['alone, from the front and from behind'] }

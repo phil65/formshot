@@ -60,9 +60,17 @@ export async function until<T>(signal: AbortSignal, work: Promise<T>): Promise<T
   }
 }
 
-/** A signal that goes off with a `Late` after so many milliseconds. `clear` when nobody waits for it any more. */
-export function deadline(ms: number): { signal: AbortSignal; clear: () => void } {
+/** Goes off with a `Late` after so many milliseconds, or as many from now on as `again` says. `clear` when nobody waits for it any more. */
+export function deadline(ms: number): { signal: AbortSignal; again: (ms: number) => void; clear: () => void } {
   const late = new AbortController()
-  const timer = setTimeout(() => late.abort(new Late()), ms)
-  return { signal: late.signal, clear: () => clearTimeout(timer) }
+  const start = (after: number) => setTimeout(() => late.abort(new Late()), after)
+  let timer = start(ms)
+  return {
+    signal: late.signal,
+    again(after) {
+      clearTimeout(timer)
+      timer = start(after)
+    },
+    clear: () => clearTimeout(timer),
+  }
 }

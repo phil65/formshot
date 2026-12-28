@@ -48,6 +48,8 @@ export const build = async (input, host) => {        // once for each input
   has this same picture in all frames (`at` says which one is meant), so a camera can go along evenly; `frame.all` has all pictures
   of all frames, for one scale. An entry that prepares all of them before the first (people are posed) lets go in between and ends
   with `frame.clip.signal`. Every frame begins on clean paper: a picture may be clear in places.
+  Something with an end of its own (a film) says so by `lasts(look)`: `{seconds, moments, says, warnings}`. A clip then
+  needs no seconds and is never longer, and its stills are the `moments`. A picture in which nothing can be seen may say `dark: true`.
   What a page draws by `requestAnimationFrame` or a clock can't be asked for its seconds, so it has no clips, and neither has a
   page without `build`.
 
@@ -138,8 +140,35 @@ clip is a path and a sheet of stills.
   a few milliseconds.
 - **Bounds**: 3600 frames, and two billion pixels in all of them. That is 32 seconds of 1920 x 1080 at 30 a second; more is a film and not a
   check, and the file is held in memory.
-- **Time limit**: 60 s and one more for each frame, unless `timeout` says otherwise. A card needs some 15 ms for a frame of a
-  person, software up to about a second when the computer is busy, and a clip that is well should not end by a default.
+- **Time limit**: 60 s until it is known how many frames there are, and from then on 60 and one more for each frame (ten for a
+  film that is drawn in software), unless `timeout` says otherwise. A card needs some 15 ms for a frame of a
+  person, software up to about a second when the computer is busy, and a clip that is well should not end by a default. A frame of a house in software took one second
+  (a hut, 1280 x 720) to six (a house with two floors and a hundred things, whatever the size: it is the shadows), on a computer
+  with much else to do.
+
+## Films of a house
+
+A clip of a house is a film in formhouse's own words (`film()`, read by its `readFilm`), and nothing else is one.
+
+- **formhouse draws it**: `Projector.lend(film, width, height).draw(second)` gives any second, blends, fades and doors that open
+  included, on a scene of its own that never touches the house on view. So the video is what an app with formhouse shows, and the
+  words (`say`) are written over it as Contexter does.
+- **A film is a view of the house** (`{film, at}`), so the scene that is kept serves every film of it, and a second of it as a
+  picture (`--at`). Its text is not a part of the scene's key.
+- **The file** is Contexter's `.film.yaml`: around the shots it has `version`, `show` (the house) and `size`. The core
+  knows only these three (`src/film.ts`); the rest goes to the page as it is. `show` is a file like others that an input names: not
+  from outside the film's folder without `--root`. A house that was given beside the film is taken instead of it.
+- **How long it lasts** only the page knows, since it depends on the house: `lasts(look)` in the contract, asked before the
+  first frame. It also says which moments are worth a still (each key, and the middle of a long way, as soon as no fade or blend
+  lies over it; when these are few, more in between) and what is wrong (`checkFilm`). What would be wrong in any film without a program (`follow`, `way`,
+  `from: before`) is refused.
+- **Every film is made ready anew** for each clip and each single second: snow and shadows go on from the picture
+  before, and the same film has to be the same whatever was drawn earlier. That costs a card a tenth of a second or two.
+- **Nearly black** (`dark`) is measured in each frame with formhouse's own limit, less the film's own fades.
+- **No flight between views** (`--view south,kitchen --clip 0..8`). formhouse's `fly` leads from one camera to
+  another in a straight line around what it looks at, through walls where there are any, and a view that cuts the house open can't
+  blend into one that doesn't. The keys of a film say the same in as many words (`--film '[{focus: house, from: south}, {focus:
+  kitchen-door, from: south, seconds: 4}]'`), with a way that is checked and doors that open. So there is one language for a camera that moves.
 
 ## The picture for a model
 
@@ -155,9 +184,5 @@ text says what was sent. The command and `save` write the whole PNG.
   the page that fits it. formhouse could then hand over its canvas instead of a JPEG.
 - **resvg for formmotion's clips**: frames that are SVG need no browser.
 - Villages (`formhouse/scenery`) as a kind.
-- **Clips of a house.** formhouse films have a machinery of their own (`film.yaml`, reel, projector), and that belongs there.
-  The cheap part would be a flight: formhouse's `Stage` says where the camera of a view is (`pose`) and
-  takes a picture through any camera (`shoot`), so `at` could go from one view to another by position and target (not tried). That is honest outside and above, where nothing is in between. From a room to another it goes through walls, and a
-  view that cuts the house open (a floor, a room) can't blend into one that doesn't, so it would have to refuse those.
 - **Not taken: a renderer in Rust (wgpu) over GLB.** It would be a second renderer whose look differs from what people see in
   three.js, for milliseconds that don't matter beside the time a model thinks.

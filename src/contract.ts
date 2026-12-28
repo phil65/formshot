@@ -45,6 +45,18 @@ export interface Taken {
   says?: string[]
   /** What was asked for and is not in the picture, and how to get it. */
   missing?: string[]
+  /** Hardly anything can be seen, and nobody asked for that. A clip's facts say from which second to which. */
+  dark?: boolean
+}
+
+/** What there is to know of a look before its first frame. */
+export interface Lasting {
+  seconds: number
+  /** The seconds to see if one sees only some: the stills of a clip. Default: evenly spaced ones. */
+  moments?: number[]
+  says?: string[]
+  /** What looks wrong with it, and what to write instead. */
+  warnings?: string[]
 }
 
 export interface Built {
@@ -55,6 +67,8 @@ export interface Built {
    * and as fast as they are drawn, so nothing may go by the clock, by `requestAnimationFrame` or by what was drawn before.
    */
   moves?: true
+  /** Of a look that has an end of its own (a film): a clip is all of it when nobody says from when to when, and never longer. */
+  lasts?(look: Look): Lasting | Promise<Lasting>
   /** What was built, with the names a view can use. */
   says?: string[]
   /** What looks wrong with it, and what to write instead. */

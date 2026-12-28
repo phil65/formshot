@@ -18,11 +18,26 @@ function times({ seconds: { browser, bundle, build, pictures, total }, kept, pic
   return `${time(total)}: ${parts.filter(Boolean).join(', ')}`
 }
 
-function clipText({ from, to, frames, fps, width, height, format, codec, bytes, stills }: ClipFacts): string[] {
+function clipText({
+  from,
+  to,
+  frames,
+  fps,
+  width,
+  height,
+  format,
+  codec,
+  bytes,
+  stills,
+  dark = [],
+}: ClipFacts): string[] {
   const what = format === 'mp4' ? 'MP4, H.264' : 'WebM, VP9'
   return [
     `clip from ${from} to ${to} s: ${frames} frames, ${fps} a second, ${width} x ${height}; ${what} (${codec}), ${size(bytes)}`,
     `stills at ${stills.map((second) => second.toFixed(2)).join(', ')} s`,
+    ...(dark.length
+      ? [`NEARLY BLACK from ${dark.map(([begins, ends]) => `${begins.toFixed(2)} to ${ends.toFixed(2)}`).join(', ')} s`]
+      : []),
   ]
 }
 

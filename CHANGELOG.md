@@ -9,6 +9,9 @@
 - Several views and rows (poses, faces, seconds) come as one sheet.
 - `--clip 0..3 -o walk.mp4`: a video of people who do something, or of a page that moves (`moves: true`), as MP4 (H.264) or WebM
   (VP9), and a sheet of stills beside it. Each frame is drawn for its second.
+- `formshot tour.film.yaml -o tour.mp4`: a film of a house (formhouse's `film()`, as a file, as keys in place, or one that the
+  house keeps) as a video, drawn by formhouse, with stills at its keys, what formhouse finds wrong with its way, and from when
+  to when it is nearly black. `--at 4.5` shows a single second. Houses come from formhouse 0.12.
 - A daemon keeps the browser and the built scenes, so a second look at the same thing costs only the picture. The first who
   asks starts it; it ends after ten minutes without work.
 - `formshot mcp`: an MCP server over stdio with one tool, `take_picture`. Its picture has a size that models take; `save` writes the whole one.

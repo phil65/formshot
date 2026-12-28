@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { answering, askDaemon, readRequest, startDaemon, stopDaemon } from '../src/index.js'
 import { CLI, VERSION } from '../src/root.js'
-import { anna, patient, SMALL, sizeOf } from './studio.js'
+import { anna, house, patient, SMALL, sizeOf } from './studio.js'
 
 patient()
 // A folder of its own: whatever daemon this computer has is left alone.
@@ -79,13 +79,16 @@ test('the MCP server gives the picture and the facts', async () => {
   const walk = { what: person, rows: [{ orders: [{ go: { to: [0, 0, 3] } }] }], clip, options: { body: 'coarse' } }
   send(5, 'tools/call', { name: 'take_picture', arguments: { ...SMALL, ...walk } })
   send(6, 'tools/call', { name: 'take_picture', arguments: { ...SMALL, ...walk, save: 'walk.webm' } })
+  const film = [{ focus: 'house' }, { orbit: 40, seconds: 0.5 }]
+  const flight = { what: JSON.stringify(house()), film, clip: { fps: 4, format: 'webm' }, save: 'around.webm' }
+  send(7, 'tools/call', { name: 'take_picture', arguments: { ...SMALL, ...flight } })
   child.stdin.end()
   const answers = (await textOf(child.stdout))
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line))
   const result = (id: number) => answers.find((one) => one.id === id).result
-  expect(answers).toHaveLength(6)
+  expect(answers).toHaveLength(7)
   expect(result(1)).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'formshot' } })
   expect(result(2).tools).toHaveLength(1)
   const [image, text] = result(3).content
@@ -105,6 +108,8 @@ test('the MCP server gives the picture and the facts', async () => {
   // Without a name of one's own it is gone with the server.
   expect(paths.text).toContain('Both are temporary')
   expect(existsSync(dirname(video))).toBe(false)
+  expect(result(7).content[1].text).toContain('The film lasts 0.5 s')
+  expect(sizeOf(await Bun.file(join(folder, 'around.stills.png')).bytes())).toEqual([320, 142])
   expect(result(6).content[1].text).not.toContain('temporary')
   // The mark of its container.
   expect(Buffer.from(await Bun.file(join(folder, 'walk.webm')).bytes()).readUInt32BE(0)).toBe(0x1a45dfa3)

@@ -1,7 +1,8 @@
 /** The MCP server (`formshot mcp`): one tool, JSON-RPC 2.0 in lines over stdio. The daemon does the work. */
 import { factsText } from './facts.js'
+import { clipWished, filmFirst } from './film.js'
 import { forModel, LONGEST, longestIn } from './for-model.js'
-import { CLIP_GUIDE, ROWS_GUIDE, VIEWS_GUIDE } from './guide.js'
+import { CLIP_GUIDE, FILM_GUIDE, ROWS_GUIDE, VIEWS_GUIDE } from './guide.js'
 import { say } from './output.js'
 import { until } from './queue.js'
 import { VERSION } from './root.js'
@@ -56,7 +57,9 @@ ${VIEWS_GUIDE}
 
 ${ROWS_GUIDE}
 
-${CLIP_GUIDE}`,
+${CLIP_GUIDE}
+
+${FILM_GUIDE}`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -70,6 +73,11 @@ ${CLIP_GUIDE}`,
         description:
           'house, person, page, or the file of a page entry of your own. Default: by the name and what is in it.',
       },
+      film: {
+        description:
+          'Of a house, a video of it: the path of a film (tour.film.yaml), its data or its keys, or the name of one that the house keeps. The path of a film that says what it shows can be `what`, too. With rows: [{at: 4.5}] a picture of that second.',
+        anyOf: [words, { type: 'object' }, { type: 'array', items: {} }],
+      },
       views: list('The columns of the sheet: words, or objects.'),
       rows: {
         type: 'array',
@@ -81,7 +89,7 @@ ${CLIP_GUIDE}`,
         description: 'A video of these seconds instead of a picture, and its stills as the picture.',
         properties: {
           from: number('Second. Default 0.'),
-          to: number('Second.'),
+          to: number('Second. Default, for a film only: its end.'),
           fps: number('Frames a second. Default 24.'),
           format: {
             type: 'string',
@@ -89,7 +97,6 @@ ${CLIP_GUIDE}`,
             description: 'Without save, whose name says it. Default: mp4, where the browser can write it.',
           },
         },
-        required: ['to'],
       },
       options: { type: 'object', description: 'For the building: {body: coarse} grows people with fewer vertices.' },
       width: number('Of one picture, in pixels.'),
@@ -111,7 +118,9 @@ ${CLIP_GUIDE}`,
           "Files are read from the input's own folder only (for a text: the working folder); this allows a wider one that has it in it.",
       },
       software: { type: 'boolean', description: 'Without the graphics card: slower, the same picture on every run.' },
-      timeout: number('Seconds it may take. Default 60, and for a clip one more for each frame.'),
+      timeout: number(
+        'Seconds it may take. Default 60, and for a clip one more for each frame, or ten for a film in software.',
+      ),
       longest: number(
         `Pixels of the long side of the picture in the answer. Default ${LONGEST}: more than models look at helps nobody.`,
       ),
@@ -144,8 +153,9 @@ export async function callTool(name: string, args: Record<string, unknown>, sign
   try {
     if (save !== undefined && (typeof save !== 'string' || !save)) throw new ShotError('save is the path of a file.')
     const most = longestIn(longest)
-    const request = given as unknown as Request
-    const clip = isRecord(request.clip) || !request.clip ? clipFor(save, request.clip) : request.clip
+    const request = filmFirst(given as Request)
+    const wished = clipWished(request)
+    const clip = isRecord(wished) || !wished ? clipFor(save, wished) : wished
     const shot = await shoot({ ...request, ...(clip && { clip }) }, { daemon: true, ...(signal && { signal }) })
     // Whoever has cancelled doesn't expect files any more.
     signal?.throwIfAborted()

@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from 'playwright-core'
 import { type Bundle, filmScript } from './bundle.js'
 import type { Opened } from './browser.js'
 import type { ClipPlan } from './clip.js'
-import type { Look } from './contract.js'
+import type { Lasting, Look } from './contract.js'
 import { ORIGIN, PageFiles } from './page-files.js'
 import type { Plan } from './sheet.js'
 import { messageOf, ShotError } from './shot-error.js'
@@ -17,6 +17,8 @@ export interface Summary {
   looks: boolean
   /** `look` takes the second to show. */
   moves: boolean
+  /** It knows how long a look goes on. */
+  lasts: boolean
   renderer: string | null
   says: string[]
   warnings: string[]
@@ -28,7 +30,7 @@ export interface Sheet {
   pictures: Omit<PictureFacts, 'label' | 'look'>[]
 }
 /** A clip: `png` are its stills; the video stays in the page and is taken from there in pieces. */
-export interface Film extends Sheet, Pick<ClipFacts, 'format' | 'codec' | 'bytes' | 'seconds'> {}
+export interface Film extends Sheet, Pick<ClipFacts, 'format' | 'codec' | 'bytes' | 'seconds' | 'dark'> {}
 /** `bug`: nobody's mistake in the input, so the scene can't be trusted any more. */
 export interface Failure {
   failure: string
@@ -36,6 +38,7 @@ export interface Failure {
 }
 export interface PageApi {
   build(input: unknown, options: Record<string, unknown>): Promise<Summary | Failure>
+  lasts(looks: Look[]): Promise<Lasting[] | Failure>
   take(plan: Plan): Promise<Sheet | Failure>
   clip(plan: ClipPlan): Promise<Film | Failure>
   /** Bytes of the video, as base64; null after `stop`. */
@@ -184,6 +187,22 @@ export class Scene {
 
   take(plan: Plan, signal: AbortSignal, late: AbortSignal): Promise<Sheet> {
     return this.#inTurn(() => (this.summary.looks ? this.#look(plan) : this.#photograph()), signal, late)
+  }
+
+  /** Of each look that has an end of its own; empty when this kind knows of none. */
+  async lasts(looks: Look[], signal: AbortSignal, late: AbortSignal): Promise<Lasting[]> {
+    if (!this.summary.lasts) return []
+    return this.#inTurn(
+      async () => {
+        const answer = await this.#alive(
+          this.page.evaluate((given) => (window as unknown as { formshot: PageApi }).formshot.lasts(given), looks),
+        )
+        if ('failure' in answer) throw this.#wrong(answer)
+        return answer
+      },
+      signal,
+      late,
+    )
   }
 
   film(plan: ClipPlan, signal: AbortSignal, late: AbortSignal): Promise<Film & { video: Uint8Array }> {

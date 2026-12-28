@@ -7,7 +7,8 @@ export type VideoFormat = 'mp4' | 'webm'
 export interface ClipWish {
   /** Seconds. Default 0. */
   from?: number
-  to: number
+  /** Default: the end of a film; everything else needs one. */
+  to?: number
   /** Frames a second. Default 24. */
   fps?: number
   /** Default: MP4 where the browser can write it, else WebM. */
@@ -18,12 +19,17 @@ export interface Clip extends ClipWish {
   fps: number
 }
 
-/** A picture as somebody asks for it: every field but `what` may be left out. */
+/** A picture as somebody asks for it: every field but `what` (or `film`) may be left out. */
 export interface Request {
   /** A file, the text itself (`{body: {build: man}}`), or the data; several where the kind takes them (people). */
-  what: unknown
+  what?: unknown
   /** `house`, `person`, `page`, or the file of a page entry of one's own. Default: by the name and what is in it. */
   kind?: string
+  /**
+   * Of a house: a film file, its text or its data, or the name of one that is kept with the house. All of it is a clip, or
+   * what `clip` says; with `at` in the rows a picture of those seconds. A file that says what it shows can be `what` itself.
+   */
+  film?: unknown
   /** The columns of the sheet: words the kind knows, or objects with its fields. */
   views?: (string | Look)[]
   /** The rows of the sheet: what is different in each. */
@@ -48,7 +54,7 @@ export interface Request {
   root?: string
   /** Without the graphics card: slower, and the same picture on every run. */
   software?: boolean
-  /** Seconds one job may take. Default 60, and for a clip one more for each frame. */
+  /** Seconds one job may take. Default 60, for a clip and one more for each frame, or ten for a film in software. */
   timeout?: number
 }
 
@@ -77,7 +83,8 @@ export interface Job {
   wrap?: number
   lib?: string
   software: boolean
-  timeout: number
+  /** Only when somebody asked for one. */
+  timeout?: number
 }
 
 export interface PictureFacts {
@@ -104,6 +111,8 @@ export interface ClipFacts {
   seconds: { drawing: number; encoding: number }
   /** The seconds that the stills show. */
   stills: number[]
+  /** From which second to which hardly anything can be seen, beside the fades a film asks for. */
+  dark?: [from: number, to: number][]
 }
 
 export interface Facts {

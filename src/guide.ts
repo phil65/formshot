@@ -10,8 +10,16 @@ export const ROWS_GUIDE = `Rows for people: pose (a, stand, arms-up, squat, sit,
 disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat), or orders with at: what they do from second 0 on, and the
 second to show ({orders: [{go: {to: [0, 0, 3]}}], at: 1.5}).`
 
+export const FILM_GUIDE = `A film of a house: a file ({version: 1, show: villa.house.json, size: [1280, 720], in: 1, out: 1, shots: [{keys: […]}], things:
+[…]}), its text or its data, or only the keys of one shot: [{focus: house, from: south-west}, {orbit: 180, seconds: 8}]. A key says where
+the camera is (at: [x, y, z] or a room or door; or focus: id with from: south, height; or orbit: degrees), what it looks at (look: id or ahead),
+seconds to get there, hold, lens, say: words on the picture. A shot begins with a cut, blend: 1 or fade: 1. Things change meanwhile:
+{what: roof, shot: 2, after: 1, seconds: 2, to: {opacity: 0, up: 2}}, {what: scene, keys: [{sun: {month: 6, hour: 9}}, {sun: {month: 6, hour: 21},
+seconds: 8}]}. Metres; x east, y north, z up. Doors open for the camera; through a wall it goes only by mistake, and the facts say where.
+All of it is a clip (clip takes a part of it); with at it is a picture of single seconds. Its stills are its keys.`
+
 export const CLIP_GUIDE = `A clip is a video of the sheet over some seconds, for what moves: people with orders ({to: 3}, and rows: [{orders: [{go: {to: [0, 0,
-3]}}]}]), or a page whose build returns \`moves: true\`. The answer is the path of the video, and as the picture up to eight stills of it,
+3]}}]}]), a house with a film, or a page whose build returns \`moves: true\`. The answer is the path of the video, and as the picture up to eight stills of it,
 each with its second. A single moment is cheaper: orders with at.`
 
 export const HELP = `formshot: pictures of 3D things from small text files.
@@ -20,6 +28,7 @@ export const HELP = `formshot: pictures of 3D things from small text files.
   formshot '{body: {build: woman}}' --view front,face --mood smile -o anna.png
   formshot anna.person.yaml bruno.person.yaml --pose stand,sit
   formshot anna.person.yaml --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
+  formshot tour.film.yaml -o tour.mp4          a film of the house that it names
   formshot scene.ts                 a page of your own: it draws, then sets window.ready = true
   formshot mcp                      a server with one tool, over stdio
   formshot daemon status|stop|run   the process that keeps the browser and the scenes
@@ -31,22 +40,26 @@ people (formfolk), or a file of code; as a file, or as the text itself in braces
   --view A,B          the columns of the sheet; words, or objects: '{focus: sofa, from: above}'
   --size 800x600      of one picture
   --kind KIND         house, person, page, or the file of a page entry of your own
+  --film FILM         of a house: a file (tour.film.yaml), its keys '[{focus: house, from: south-west}, {orbit: 180, seconds: 8}]',
+                      or the name of one it keeps; all of it, or --clip 4..8, or single seconds as pictures: --at 4.5,12
   --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout
   --root FOLDER       files are read from the input's own folder only; this allows a wider one (for ../logo.svg)
   --software          without the graphics card: slower, the same picture on every run
   --no-daemon         draw in this process, in a browser for this picture only
-  --clip 0..3         a video of these seconds: people with --order, or a page that moves; -o walk.mp4 (H.264) or
+  --clip 0..3         a video of these seconds: people with --order, a film, or a page that moves; -o walk.mp4 (H.264) or
                       walk.webm (VP9), and beside it walk.stills.png, up to eight frames with their seconds; --fps 24
   --background COLOR  behind people
   --labels, --no-labels   what each picture shows, written under it (default: with more than one)
   --across            rows side by side, their views below each other; --wrap N: so many side by side.
                       A clip of several people does that by itself
   --row '{…}'         a row of the sheet: what is different in it; several times
-  --timeout SECONDS   default 60, for a clip and one more for each frame
+  --timeout SECONDS   default 60, for a clip and one more for each frame, or ten for a film in software
   --json              the facts as JSON
 
 For people, each value a row (several with commas):
   --pose, --mood, --shading, --shape jaw_drop=0.6,lip_corner_puller_l=1 (one face), --body fine|coarse
   --order 'go: {to: [0, 0, 3]}' (several times), --at 0,0.5,1
 
-${VIEWS_GUIDE}`
+${VIEWS_GUIDE}
+
+${FILM_GUIDE}`

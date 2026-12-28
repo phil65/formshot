@@ -2,10 +2,10 @@ import { expect, test } from 'bun:test'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny'
 import { readRequest, type Request } from '../src/index.js'
-import { planClip } from '../src/clip.js'
+import { planClip, spanOf, timeFor } from '../src/clip.js'
 import { readWords } from '../src/words.js'
+import { inside } from './inside.js'
 import { anna, sizeOf, studioOf } from './studio.js'
 
 const draw = studioOf()
@@ -34,19 +34,6 @@ const ball = page(
     }
   }`,
 )
-
-/** What a program that plays it would find, without decoding. */
-async function inside(video: Uint8Array) {
-  const input = new Input({ source: new BufferSource(video), formats: ALL_FORMATS })
-  const track = (await input.getPrimaryVideoTrack())!
-  const frames: { at: number; bytes: string }[] = []
-  for await (const packet of new EncodedPacketSink(track).packets())
-    frames.push({ at: packet.timestamp, bytes: Buffer.from(packet.data).toString('base64') })
-  return {
-    ...{ codec: await track.getCodec(), width: await track.getCodedWidth(), height: await track.getCodedHeight() },
-    frames,
-  }
-}
 
 const webm = { to: 0.5, fps: 8, format: 'webm' } as const
 
@@ -150,14 +137,17 @@ test.skipIf(mp4 instanceof Error)('an MP4, where the browser has H.264', async (
 
 test('what is wrong with a clip is said before anything is drawn', () => {
   const read = (request: Partial<Request>) => () => readRequest({ what: '{body: {build: man}}', ...request })
-  expect(read({ what: '{floors: []}', clip: { to: 1 } })).toThrow('There are no clips of a house yet')
+  expect(read({ clip: {} })).toThrow('A clip needs the second it goes to')
   expect(read({ clip: { to: 200 } })).toThrow('at most 3600 frames, not 4800')
   expect(read({ clip: { from: 3, to: 1 } })).toThrow('make it longer')
   expect(read({ clip: { too: 3 } as never })).toThrow('A clip has no "too"')
   expect(read({ clip: { to: 1 }, rows: [{ at: 1 }] })).toThrow('leave out at')
-  expect(read({ clip: { to: 3 } })().timeout).toBe(60 + 72)
+  expect(read({ clip: { to: 3 } })().timeout).toBeUndefined()
+  expect([timeFor(72), timeFor(72, { heavy: true }), timeFor(3600)]).toEqual([132, 780, 3600])
   const large = read({ clip: { to: 100 }, width: 1920, height: 1080 })()
-  expect(() => planClip(large, large.clip!, [{}])).toThrow('5.0 billion pixels, and a clip has at most 2.0 billion')
+  expect(() => planClip(large, spanOf(large.clip!, undefined), [{}])).toThrow(
+    '5.0 billion pixels, and a clip has at most 2.0 billion',
+  )
 })
 
 test('the words of a clip, and the name that says its format', () => {
@@ -173,7 +163,7 @@ test('the words of a clip, and the name that says its format', () => {
 
 test('several people are beside each other, and few of many frames are stills', () => {
   const job = readRequest({ what: ['{body: {build: man}}', '{body: {build: woman}}'], clip: { to: 3 } })
-  const { sheet, stills } = planClip(job, job.clip!, [{ who: 0 }, { who: 1 }])
+  const { sheet, stills } = planClip(job, spanOf(job.clip!, undefined), [{ who: 0 }, { who: 1 }])
   expect([sheet.width, sheet.height]).toEqual([800, 662])
   expect(stills.cells.map(({ frame }) => frame)).toEqual([0, 10, 20, 30, 41, 51, 61, 71])
   expect(stills.cells[4]).toMatchObject({ label: '1.71 s', x: 0, y: 353 })
@@ -182,7 +172,7 @@ test('several people are beside each other, and few of many frames are stills', 
 test('the sheet of stills stays small enough for a canvas, however tall a frame is', () => {
   const request = { what: ball, clip: { to: 1, fps: 8 }, width: 400, height: 8192, views: ['a', 'b'] }
   const job = readRequest({ ...request, labels: false, across: false, rows: [{}] })
-  const tall = planClip(job, job.clip!, [{}])
+  const tall = planClip(job, spanOf(job.clip!, undefined), [{}])
   expect(tall.stills.height).toBeLessThanOrEqual(3200)
   expect(tall.stills.width).toBeGreaterThan(0)
 })

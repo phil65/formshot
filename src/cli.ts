@@ -23,10 +23,12 @@ const plain = (name: string) => name.replaceAll(/[^\p{L}\p{N}._-]+/gu, '-')
 async function draw(args: string[]): Promise<void> {
   const { request, out, json, daemon, help, version, forPeople } = readWords(args)
   if (version) return print(VERSION)
-  if (help || !(request.what as unknown[]).length) return print(HELP)
+  const nothing = request.film === undefined && ![request.what].flat().length
+  if (help || nothing) return print(HELP)
   const { kind, name } = readRequest(request)
-  // A page can move, too.
-  const strange = kind === 'house' ? forPeople : kind === 'page' ? forPeople.filter((flag) => flag !== 'at') : []
+  // A film has seconds, and a page can move, too.
+  const timed = kind === 'page' || request.film !== undefined
+  const strange = kind === 'person' ? [] : forPeople.filter((flag) => !(timed && flag === 'at'))
   if (strange.length) {
     throw new ShotError(
       `--${strange.join(', --')} ${strange.length > 1 ? 'are' : 'is'} for people, and this is a ${kind}.`,

@@ -2,7 +2,8 @@
 import { parseArgs } from 'node:util'
 import { FPS } from './clip.js'
 import type { Look } from './contract.js'
-import { isText, readText } from './request.js'
+import { clipWished, filmFirst, isFilm } from './film.js'
+import { isText, readText } from './read.js'
 import { messageOf, ShotError } from './shot-error.js'
 import type { ClipWish, Request } from './types.js'
 import { clipFor } from './video.js'
@@ -18,6 +19,7 @@ const OPTIONS = {
   view: WORDS,
   size: WORD,
   kind: WORD,
+  film: WORD,
   lib: WORD,
   root: WORD,
   software: YES,
@@ -81,8 +83,9 @@ function sizeIn(text: string): Pick<Request, 'width' | 'height'> {
 }
 
 /** `0..3`, or only `3`. */
-function clipIn(text: string | undefined, fps: string | undefined): ClipWish | undefined {
+function clipIn(text: string | undefined, fps: string | undefined, film: boolean): ClipWish | undefined {
   if (text === undefined) {
+    if (film && fps !== undefined) return { fps: number(fps, 'fps') }
     if (fps !== undefined)
       throw new ShotError(`--fps is for a clip, which needs its seconds: --clip 0..3 --fps ${fps}.`)
     return undefined
@@ -130,11 +133,12 @@ export function readWords(args: string[]): Command {
     ...{ pose: all(values.pose), mood: all(values.mood), shapes: (values.shape ?? []).map(shapesIn) },
     ...{ shading: all(values.shading), at },
   }).map((one) => (orders ? { ...one, orders } : one))
-  const clip = clipFor(values.out, clipIn(values.clip, values.fps))
+  const clip = clipIn(values.clip, values.fps, values.film !== undefined || isFilm(positionals))
   // Several people who move: a row for each, their seconds side by side.
   const moving = orders !== undefined && positionals.length > 1 && at.length > 0
-  const request: Request = {
+  const request = filmFirst({
     what: positionals,
+    ...(values.film !== undefined && { film: values.film }),
     ...(values.kind !== undefined && { kind: values.kind }),
     ...(view && { views: all(view).map((one) => (isText(one) ? (inBraces(one) as Look) : one)) }),
     rows: row ? row.flatMap((text) => rows.map((one) => ({ ...one, ...(inBraces(text) as Look) }))) : rows,
@@ -149,10 +153,12 @@ export function readWords(args: string[]): Command {
     ...(values.root !== undefined && { root: values.root }),
     ...(values.software && { software: true }),
     ...(timeout !== undefined && { timeout: number(timeout, 'timeout') }),
-  }
+  })
   const { out, json = false, daemon = true, help = false, version = false } = values
   const forPeople = (['pose', 'mood', 'shading', 'shape', 'body', 'order', 'at'] as const).filter(
     (flag) => values[flag] !== undefined,
   )
+  const named = clipFor(out, clipWished(request))
+  if (named) request.clip = named
   return { request, json, daemon, help, version, forPeople, ...(out !== undefined && { out }) }
 }

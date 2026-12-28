@@ -15,7 +15,10 @@ export function clipFor(path: string | undefined, clip: ClipWish | undefined): C
     return undefined
   }
   if (path === undefined) return clip
-  if (!isVideo(ending)) throw new ShotError(`A clip is written as .mp4 (H.264) or .webm (VP9), not as ${path}.`)
+  if (!isVideo(ending))
+    throw new ShotError(
+      `A clip is written as .mp4 (H.264) or .webm (VP9), not as ${path}. A single second is a picture: --at 1.5.`,
+    )
   if (clip.format !== undefined && clip.format !== ending)
     throw new ShotError(`${path} is not ${clip.format}: leave out the format, the name says it.`)
   return { ...clip, format: ending }
