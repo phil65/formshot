@@ -27,7 +27,9 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 - `src/studio.ts`: draws jobs: the queue, the time limit, the browsers, the scenes that are kept. Below it `browser.ts` (which
   one, with which flags), `bundle.ts` and `libs.ts` (the entry with the right formhouse, formfolk and three), `scene.ts` (one
   page with one thing in it), `page-files.ts` (all a page can load; `root-of.ts`: from which folder), `sheet.ts` (where each picture goes, labels).
-- `pages/`: code for the browser, shipped as it is. `runtime.ts` is in every page; `house.ts` and `person.ts` are the kinds.
+- `src/clip.ts`: which frames and stills a clip has, and its bounds. `src/video.ts`: the files of an answer.
+- `pages/`: code for the browser, shipped as it is. `runtime.ts` is in every page; `film.ts` (the encoder) is a script of its own
+  that only a page with a clip loads, and a daemon bundles it once: after a change there stop it; `house.ts` and `person.ts` are the kinds.
 - `src/daemon/`: `place.ts` (the socket), `lock.ts` (only one daemon), `server.ts`, `client.ts` (asks, and starts one), `protocol.ts`.
 - `src/shoot.ts`: with the daemon or without. `src/facts.ts`: the facts as text. `src/mcp.ts` with `src/for-model.ts` (the size of
   its picture), `src/cli.ts`.
@@ -37,13 +39,15 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 ## Rules
 
 - Bun does everything: install, tests, lint, format, type check, the package build. No Node-only scripts, no `tsc`.
-- Runtime dependencies are `playwright-core`, `yaml`, `three` and the two libraries, nothing else.
+- Runtime dependencies are `playwright-core`, `yaml`, `three`, `mediabunny` (videos; MPL-2.0, so it stays a dependency
+  and no part of it is copied in here) and the two libraries, nothing else.
 - All versions are ranges, so `bun update --latest` moves them; what fixes them is `bun.lock`, which is committed, and CI installs
   with `--frozen-lockfile`. After an update of formhouse, formfolk or three look at a house and a person.
 - The core knows no houses and no people. What a kind can do is in its page entry.
 - What is wrong is said with what to write instead. A file with errors is not drawn as something else.
 - Same input, same picture in software. `look` must not depend on what was drawn before.
 - Never a window, never `--no-sandbox`, no network for a page, no open port.
+- A clip never goes by the clock: each frame is asked for its second.
 - A page can hang or crash: everything that waits for one goes through `Scene`, which hears of its end.
 - A page is sent files of one folder, checked on the real path. Only the caller widens it (`root`), never a page.
 - Asking the daemon has to stay light: what draws (`studio.ts`, `playwright-core`, `mcp.ts`, `daemon/server.ts`) is only

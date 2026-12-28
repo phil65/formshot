@@ -44,6 +44,26 @@ export const build = async (input, host) => {        // once for each input
 - An `Error` that is thrown is for the caller, and its message is all they see. A `TypeError` and its like are bugs: they come
   with their stack, and the scene is thrown away.
 - An entry **without** `build` just draws and sets `window.ready = true`. It is photographed as it is and has no views.
+- **A page that moves** says `moves: true` beside its `look`, and `look` then gets the second to show as `at`. In a clip `frame.clip.looks`
+  has this same picture in all frames, so a camera can go along evenly; `frame.all` has all pictures of all frames, for one scale.
+  What a page draws by `requestAnimationFrame` or a clock can't be asked for its seconds, so it has no clips, and neither has a
+  page without `build`.
+
+  ```ts
+  export const build = async () => {
+    const { renderer, scene, camera, cube } = make()   // three.js, once
+    return {
+      moves: true,
+      look({ at = 0 }, { width, height }) {            // every second by itself, in any order
+        cube.rotation.y = at * Math.PI
+        renderer.setSize(width, height, false)
+        renderer.render(scene, camera)
+        return { picture: renderer.domElement }
+      },
+    }
+  }
+  ```
+
 - The checks of a file (`checkHouse`, `checkPerson`) run in the page, too: they are of the job's version of the library.
 - `Math.random` begins at the same seed in every page. The network is off: requests are answered inside the browser's
   protocol (Playwright's routes), so there isn't even a local port that somebody else could ask for files.
@@ -90,9 +110,32 @@ formhouse gives its pictures as JPEG only; they are taken at quality 1 and writt
 - Jobs with the same input share one scene, also while it is being built. A job that is late, or whose client has gone, just leaves
   where it waits. Only when it is its own drawing that takes too long, or nobody else waits for the building, is the page
   closed, and when the page doesn't let go, its browser. Whoever loses a page through somebody else is drawn anew, three times at
-  most. A drawing that has begun is finished even when its client has gone: it is short, and the page stays usable.
+  most. A drawing that has begun is finished even when its client has gone: it is short, and the page stays usable. A clip ends
+  between two frames then.
 - Eight scenes stay, the one unused for longest goes first. After ten minutes without work the daemon ends.
 - The command that asks it loads neither Playwright nor the bundler: a second look takes 0.13 s with everything, 1.1 s before.
+
+## Clips
+
+Models that see video read a file from the disk, the others need stills, and MCP has no content of that type. So the answer to a
+clip is a path and a sheet of stills.
+
+- **Time is virtual.** Every frame is `look` with its second, as `--at` asks for one. A clip is the same under load, and in
+  software its frames are the same on every run.
+- **The whole sheet moves**: a frame has all views and rows. The stills are copies of frames, not drawn again.
+- A person's camera goes along by the middle of their body over half a second before and after, else it would sway with the arms, and
+  a head that bobs would seem still.
+- **The browser encodes** (WebCodecs), and mediabunny writes the file; no ffmpeg. In software always: contexter found that a card's
+  encoder says it can and then fails midway on some computers. MP4 has H.264, which Google Chrome has and Playwright's Chromium
+  has not; WebM has VP9, which both have. The name of the file chooses. Without one it is MP4 where that is possible.
+- The encoder is not in the bundle of a page but a script of its own, so a picture pays nothing for it, and a scene that was built
+  for a picture is there for a clip.
+- The video stays in the page and is fetched in pieces of 4 MB. A page without a network has no other way out, and it is
+  a few milliseconds.
+- **Bounds**: 3600 frames, and two billion pixels in all of them. That is 32 seconds of 1920 x 1080 at 30 a second; more is a film and not a
+  check, and the file is held in memory.
+- **Time limit**: 60 s and one more for each frame, unless `timeout` says otherwise. A card needs some 15 ms for a frame of a
+  person, software up to about a second when the computer is busy, and a clip that is well should not end by a default.
 
 ## The picture for a model
 
@@ -108,5 +151,9 @@ text says what was sent. The command and `save` write the whole PNG.
   the page that fits it. formhouse could then hand over its canvas instead of a JPEG.
 - **resvg for formmotion's clips**: frames that are SVG need no browser.
 - Villages (`formhouse/scenery`) as a kind.
+- **Clips of a house.** formhouse films have a machinery of their own (`film.yaml`, reel, projector), and that belongs there.
+  The cheap part would be a flight: formhouse's `Stage` says where the camera of a view is (`pose`) and
+  takes a picture through any camera (`shoot`), so `at` could go from one view to another by position and target (not tried). That is honest outside and above, where nothing is in between. From a room to another it goes through walls, and a
+  view that cuts the house open (a floor, a room) can't blend into one that doesn't, so it would have to refuse those.
 - **Not taken: a renderer in Rust (wgpu) over GLB.** It would be a second renderer whose look differs from what people see in
   three.js, for milliseconds that don't matter beside the time a model thinks.

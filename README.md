@@ -11,6 +11,7 @@ formshot villa.house.json --view south-east,ground,kitchen -o villa.png
 formshot '{body: {build: woman}}' --view front,face -o p.png
 formshot anna.person.yaml bruno.person.yaml --pose stand,sit
 formshot scene.ts --size 1400x900
+formshot anna.person.yaml --view side --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
 ```
 
 It prints the absolute path of the picture, then the facts:
@@ -62,6 +63,29 @@ installing it, files beside it load by their name, the network is off. With `exp
 its own, and is a kind like the others: `formshot thing.yaml --kind my-kind.ts --view a,b`
 ([docs/design.md](docs/design.md), "The page contract").
 
+## Clips
+
+What moves can be a video: `--clip 0..3` are its seconds, `--fps` its frames a second (24). It prints two paths:
+
+```
+/work/walk.mp4
+stills: /work/walk.stills.png
+person "anna", stills 1600 x 1324
+clip from 0 to 3 s: 72 frames, 24 a second, 400 x 640; MP4, H.264 (avc1.64001f), 296 kB
+stills at 0.00, 0.42, 0.83, 1.25, 1.71, 2.13, 2.54, 2.96 s
+```
+
+Look at the video if you can see one, else at the stills: up to eight frames, evenly spaced, each with its second. For a single
+moment `--at 1.25` is cheaper. Every frame is drawn for its second and not filmed, so a slow computer gives the same clip.
+
+- **People** need `--order`; the camera goes along with them. Several are beside each other: `formshot anna.person.yaml
+  bruno.person.yaml --order … --clip 0..3`. Several views are in the same video, too.
+- **A page** has to `export const build`, whose answer says `moves: true`; its `look` gets the second as `at`
+  ([docs/design.md](docs/design.md), "A page that moves").
+- **Houses** have no clips yet.
+- `.mp4` is H.264, which only Google Chrome writes; `.webm` is VP9 and always works. Without `-o` it is an MP4 where that is
+  possible. Two billion pixels in 3600 frames are the most: 32 seconds of 1920 x 1080 at 30 a second.
+
 ## Which kind, which version
 
 A file named `x.house.json`, `x.haus`, `x.person.yaml` or `x.ts` says what it is, otherwise what is in it does; `--kind house`
@@ -85,7 +109,7 @@ start, the bundle and the build. It is for this user only and ends after ten min
 
 `formshot mcp` is a server over stdio with one tool, `take_picture`: the picture and the facts. The picture is made for a
 model: at most 1568 pixels on its long side (`longest`), and JPEG where a PNG would be large. `save` writes the whole one as
-PNG.
+PNG. With `clip: {to: 3}` the picture is the stills, and the text has the path of the video: `save`, or a temporary file.
 
 ```json
 { "mcpServers": { "formshot": { "command": "bunx", "args": ["formshot", "mcp"] } } }
@@ -102,6 +126,10 @@ const { png, facts } = await shoot({ what: 'villa.house.json', views: ['south', 
 await Bun.write('villa.png', png)
 console.log(factsText(facts))
 
+// `video` has the bytes of a clip, and `png` its stills.
+const orders = [{ go: { to: [0, 0, 3] } }]
+const { video } = await shoot({ what: 'anna.person.yaml', rows: [{ orders }], clip: { to: 3, format: 'webm' } })
+
 // Without the daemon, for several: one browser that is yours.
 const studio = new Studio()
 await studio.shoot(readRequest({ what: '{body: {build: man}}', rows: [{ pose: 'sit' }], software: true }))
@@ -110,4 +138,4 @@ await studio.close()
 
 ## Licence
 
-MIT
+MIT. Videos are put into their files by [mediabunny](https://mediabunny.dev) (MPL-2.0), an npm package that is used as it is.
