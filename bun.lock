@@ -5,7 +5,7 @@
     "": {
       "name": "formshot",
       "dependencies": {
-        "formfolk": "^0.5.0",
+        "formfolk": "^0.6.0",
         "formhouse": "^0.13.0",
         "mediabunny": "^1.66.8",
         "playwright-core": "^1.66.1",
@@ -43,7 +43,7 @@
 
     "fflate": ["fflate@0.8.4", "", {}, "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="],
 
-    "formfolk": ["formfolk@0.5.0", "", { "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-8PO006UEihSb7ZQAxEO/U7pDcG9nLymwRPf8eozHJUveAxnlFPD/0ANeCf7K3yuHIlQ9TsjQ7stD+2+7M2WDZQ=="],
+    "formfolk": ["formfolk@0.6.0", "", { "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-eZhkvFjZ6vtUct334pbAHlSXxc4lXBwpPDT8T8GM2F5ro1SpYXNE7bZGXZQHkeZGApRGFiWOa2EjwXjHx3ZO6A=="],
 
     "formhouse": ["formhouse@0.13.0", "", { "dependencies": { "psychoscript": "^0.21.0" }, "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-4eIJtenh94M82WXE6zyDLsVRN10DevzDdUPV9eHkCbpxBcge46dHX3e9wKQubGGUCJ/WG/9WK1zJI8AwQyJspQ=="],
 
