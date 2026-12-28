@@ -1,0 +1,12 @@
+/** formshot: pictures of 3D things from small text files, for agents. */
+export { shoot, type ShootOptions } from './shoot.js'
+export { Studio, type StudioOptions } from './studio.js'
+export { readRequest } from './request.js'
+export { factsText } from './facts.js'
+export { ShotError } from './shot-error.js'
+export { callTool, handleRequest, startMcpServer, TOOL } from './mcp.js'
+export { answering, askDaemon, NoDaemon, stopDaemon } from './daemon/client.js'
+export { type Daemon, startDaemon } from './daemon/server.js'
+export type { Answer, Status } from './daemon/protocol.js'
+export type { Facts, Job, PictureFacts, Request, Shot } from './types.js'
+export type { Build, Built, Frame, Host, Look, Taken } from './contract.js'

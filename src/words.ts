@@ -1,0 +1,137 @@
+/** The words of the command, read into a request. */
+import { parseArgs } from 'node:util'
+import type { Look } from './contract.js'
+import { isText, readText } from './request.js'
+import { messageOf, ShotError } from './shot-error.js'
+import type { Request } from './types.js'
+
+const YES = { type: 'boolean' } as const
+const WORD = { type: 'string' } as const
+const WORDS = { type: 'string', multiple: true } as const
+const OPTIONS = {
+  help: { type: 'boolean', short: 'h' },
+  version: YES,
+  json: YES,
+  out: { type: 'string', short: 'o' },
+  view: WORDS,
+  size: WORD,
+  kind: WORD,
+  lib: WORD,
+  software: YES,
+  daemon: YES,
+  background: WORD,
+  labels: YES,
+  across: YES,
+  wrap: WORD,
+  row: WORDS,
+  timeout: WORD,
+  pose: WORDS,
+  mood: WORDS,
+  shading: WORDS,
+  shape: WORDS,
+  body: WORD,
+  order: WORDS,
+  at: WORDS,
+} as const
+
+export interface Command {
+  request: Request
+  out?: string
+  json: boolean
+  daemon: boolean
+  help: boolean
+  version: boolean
+  /** Those only people know. */
+  forPeople: string[]
+}
+
+/** At the commas, but not at those in braces or quotes. */
+export function split(text: string): string[] {
+  const parts = ['']
+  let depth = 0
+  let quote = ''
+  for (const letter of text) {
+    if (quote) quote = letter === quote ? '' : quote
+    else if (letter === '"' || letter === "'") quote = letter
+    else if ('{['.includes(letter)) depth++
+    else if ('}]'.includes(letter)) depth--
+    if (letter === ',' && depth === 0 && !quote) parts.push('')
+    else parts[parts.length - 1] += letter
+  }
+  return parts.map((part) => part.trim()).filter(Boolean)
+}
+
+const all = (words: string[] | undefined): string[] => (words ?? []).flatMap(split)
+
+function number(text: string, flag: string): number {
+  const value = Number(text)
+  if (text.trim() && Number.isFinite(value)) return value
+  throw new ShotError(`--${flag} takes a number, not "${text}".`)
+}
+
+function sizeIn(text: string): Pick<Request, 'width' | 'height'> {
+  const found = /^(\d+)[x×](\d+)$/i.exec(text.trim())
+  if (!found) throw new ShotError(`--size is width x height in pixels, like 800x600, not "${text}".`)
+  return { width: Number(found[1]), height: Number(found[2]) }
+}
+
+/** `jaw_drop=0.6,lip_corner_puller_l`: one face; without a number it is 1. */
+function shapesIn(text: string): Record<string, number> {
+  return Object.fromEntries(
+    split(text).map((pair) => {
+      const [name = '', amount = '1'] = pair.split('=')
+      return [name.trim(), number(amount, 'shape')]
+    }),
+  )
+}
+
+const inBraces = (text: string): unknown => readText(isText(text) ? text : `{${text}}`, `"${text}"`)
+
+/** Every value of each with every value of the others. */
+export function crossed(lists: Record<string, unknown[]>): Look[] {
+  return Object.entries(lists)
+    .filter(([, values]) => values.length)
+    .reduce<Look[]>(
+      (rows, [field, values]) => rows.flatMap((row) => values.map((value) => ({ ...row, [field]: value }))),
+      [{}],
+    )
+}
+
+export function readWords(args: string[]): Command {
+  let parsed
+  try {
+    parsed = parseArgs({ args, allowPositionals: true, allowNegative: true, options: OPTIONS })
+  } catch (error) {
+    throw new ShotError(`${messageOf(error)}\n\`formshot --help\` lists what there is.`)
+  }
+  const { values, positionals } = parsed
+  const { view, size, wrap, timeout, row, body, order, across } = values
+  const orders = order?.map(inBraces)
+  const at = all(values.at).map((text) => number(text, 'at'))
+  const rows = crossed({
+    ...{ pose: all(values.pose), mood: all(values.mood), shapes: (values.shape ?? []).map(shapesIn) },
+    ...{ shading: all(values.shading), at },
+  }).map((one) => (orders ? { ...one, orders } : one))
+  // Several people who move: a row for each, their seconds side by side.
+  const moving = orders !== undefined && positionals.length > 1 && at.length > 0
+  const request: Request = {
+    what: positionals,
+    ...(values.kind !== undefined && { kind: values.kind }),
+    ...(view && { views: all(view).map((one) => (isText(one) ? (inBraces(one) as Look) : one)) }),
+    rows: row ? row.flatMap((text) => rows.map((one) => ({ ...one, ...(inBraces(text) as Look) }))) : rows,
+    ...(body !== undefined && { options: { body } }),
+    ...(size !== undefined && sizeIn(size)),
+    ...(values.background !== undefined && { background: values.background }),
+    ...(values.labels !== undefined && { labels: values.labels }),
+    ...((across ?? moving) && { across: true }),
+    ...(wrap !== undefined ? { wrap: number(wrap, 'wrap') } : moving && { wrap: at.length }),
+    ...(values.lib !== undefined && { lib: values.lib }),
+    ...(values.software && { software: true }),
+    ...(timeout !== undefined && { timeout: number(timeout, 'timeout') }),
+  }
+  const { out, json = false, daemon = true, help = false, version = false } = values
+  const forPeople = (['pose', 'mood', 'shading', 'shape', 'body', 'order', 'at'] as const).filter(
+    (flag) => values[flag] !== undefined,
+  )
+  return { request, json, daemon, help, version, forPeople, ...(out !== undefined && { out }) }
+}
