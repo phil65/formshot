@@ -1,5 +1,23 @@
 import type { Look } from './contract.js'
 
+/** `mp4` is H.264, `webm` VP9. */
+export type VideoFormat = 'mp4' | 'webm'
+
+/** A clip as somebody asks for it. */
+export interface ClipWish {
+  /** Seconds. Default 0. */
+  from?: number
+  to: number
+  /** Frames a second. Default 24. */
+  fps?: number
+  /** Default: MP4 where the browser can write it, else WebM. */
+  format?: VideoFormat
+}
+export interface Clip extends ClipWish {
+  from: number
+  fps: number
+}
+
 /** A picture as somebody asks for it: every field but `what` may be left out. */
 export interface Request {
   /** A file, the text itself (`{body: {build: man}}`), or the data; several where the kind takes them (people). */
@@ -10,6 +28,8 @@ export interface Request {
   views?: (string | Look)[]
   /** The rows of the sheet: what is different in each. */
   rows?: Look[]
+  /** A video of these seconds instead of a picture; the whole sheet moves. The picture is then a sheet of stills. */
+  clip?: ClipWish
   /** For the building, as far as the kind has any. */
   options?: Record<string, unknown>
   /** Of one picture, in pixels. */
@@ -18,7 +38,7 @@ export interface Request {
   background?: string
   /** What each picture shows, written under it. Default: when there is more than one. */
   labels?: boolean
-  /** The rows side by side, the views below each other. */
+  /** The rows side by side, the views below each other. Default: in a clip with several rows. */
   across?: boolean
   /** With `across`: so many side by side, the next ones below. */
   wrap?: number
@@ -28,7 +48,7 @@ export interface Request {
   root?: string
   /** Without the graphics card: slower, and the same picture on every run. */
   software?: boolean
-  /** Seconds one job may take. Default 60. */
+  /** Seconds one job may take. Default 60, and for a clip one more for each frame. */
   timeout?: number
 }
 
@@ -48,11 +68,12 @@ export interface Job {
   options: Record<string, unknown>
   views: Look[]
   rows: Look[]
+  clip?: Clip
   width: number
   height: number
   background?: string
   labels?: boolean
-  across: boolean
+  across?: boolean
   wrap?: number
   lib?: string
   software: boolean
@@ -67,11 +88,31 @@ export interface PictureFacts {
   missing: string[]
 }
 
+export interface ClipFacts {
+  format: VideoFormat
+  /** As browsers name it: `avc1.64001f`. */
+  codec: string
+  /** Seconds. */
+  from: number
+  to: number
+  fps: number
+  frames: number
+  width: number
+  height: number
+  bytes: number
+  /** Encoding begins with reading the picture back from the card, so on one it has a part of the drawing, too. */
+  seconds: { drawing: number; encoding: number }
+  /** The seconds that the stills show. */
+  stills: number[]
+}
+
 export interface Facts {
   kind: string
   name: string
+  /** Of the PNG. */
   width: number
   height: number
+  clip?: ClipFacts
   /** What drew it, as WebGL names it. */
   renderer: string
   browser: string
@@ -83,6 +124,7 @@ export interface Facts {
   seconds: { browser?: number; bundle?: number; build?: number; pictures: number; total: number }
   scene: string[]
   warnings: string[]
+  /** Of a clip: each picture that moves in it, as its first frame says it. */
   pictures: PictureFacts[]
   /** What the page wrote; of formshot's own pages only the errors. */
   console: string[]
@@ -91,6 +133,8 @@ export interface Facts {
 }
 
 export interface Shot {
+  /** The picture; of a clip its stills. */
   png: Uint8Array
+  video?: Uint8Array
   facts: Facts
 }

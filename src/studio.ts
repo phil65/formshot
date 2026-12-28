@@ -1,11 +1,12 @@
 /** Draws jobs: opens the browsers, and keeps the scenes for the next look at them. */
 import { type Opened, openBrowser } from './browser.js'
 import { type Bundle, Bundles } from './bundle.js'
+import { type ClipPlan, planClip, secondOf } from './clip.js'
 import { deadline, Late, Queue, until } from './queue.js'
 import { rowsOf, planSheet } from './sheet.js'
-import { Gone, PageError, Scene } from './scene.js'
+import { type Film, Gone, PageError, Scene } from './scene.js'
 import { ShotError } from './shot-error.js'
-import type { Facts, Job, Shot } from './types.js'
+import type { ClipFacts, Facts, Job, Shot } from './types.js'
 
 export interface StudioOptions {
   /** So many scenes stay open. Default 8. */
@@ -106,14 +107,20 @@ export class Studio {
       const scene = await until(signal, entry.opening)
       if (!found.kept) times.build = scene.seconds
       const { summary } = scene
-      if (!summary.looks) refuseViews(job)
-      const plan = planSheet({ ...job, rows: rowsOf(summary.rows, job.rows) })
+      if (job.clip) refuseStill(job, scene)
+      else if (!summary.looks) refuseViews(job)
+      const rows = rowsOf(summary.rows, job.rows)
+      const clip = job.clip && planClip(job, job.clip, rows)
+      const plan = clip?.sheet ?? planSheet({ ...job, rows })
       const started = performance.now()
-      const { png, pictures } = await scene.take(plan, signal, late)
+      const film = clip && (await scene.film(clip, signal, late))
+      const { png, pictures } = film ?? (await scene.take(plan, signal, late))
       times.pictures = seconds(started)
       times.total = seconds(began)
       const facts: Facts = {
-        ...{ kind: job.kind, name: job.name, width: plan.width, height: plan.height },
+        ...{ kind: job.kind, name: job.name },
+        ...{ width: (clip?.stills ?? plan).width, height: (clip?.stills ?? plan).height },
+        ...(film && { clip: clipFacts(clip!, film) }),
         renderer: summary.renderer ?? browser.renderer,
         ...{ browser: browser.name, libs: bundle.libs, kept: found.kept },
         seconds: Object.fromEntries(
@@ -124,9 +131,9 @@ export class Studio {
           const { label, look } = plan.cells[i]!
           return { label, look, ...one, seconds: rounded(one.seconds) }
         }),
-        ...{ console: scene.console, notes: browser.notes },
+        ...{ console: scene.console, notes: [...browser.notes, ...(film ? clipNotes(job, film) : [])] },
       }
-      return { png: Buffer.from(png, 'base64'), facts }
+      return { png: Buffer.from(png, 'base64'), facts, ...(film && { video: film.video }) }
     } catch (error) {
       if (this.#closing.signal.aborted) throw this.#closing.signal.reason
       if (error instanceof Late) throw new ShotError(tooLong(job, entry?.scene))
@@ -230,6 +237,44 @@ function refuseViews({ name, views, rows }: Job): void {
   )
 }
 
+/** A clip asks for a second each time, and a page that can't be asked for one would stand still in it. */
+function refuseStill({ name }: Job, { summary }: Scene): void {
+  if (summary.moves) return
+  throw new ShotError(
+    summary.looks
+      ? `${name} doesn't say that it can move: its build has to return \`moves: true\`, and its look has to draw the second it gets as \`at\` (docs/design.md, "The page contract").`
+      : `${name} is photographed as it is and can't move: for a clip it has to \`export const build\`, which returns \`moves: true\` and a look that draws the second it gets as \`at\` (docs/design.md, "The page contract").`,
+  )
+}
+
+function clipFacts(plan: ClipPlan, { format, codec, bytes, seconds }: Film): ClipFacts {
+  const { sheet, from, fps, frames, stills } = plan
+  return {
+    ...{
+      format,
+      codec,
+      from,
+      to: rounded(secondOf(plan, frames)),
+      fps,
+      frames,
+      width: sheet.width,
+      height: sheet.height,
+    },
+    bytes,
+    seconds: { drawing: rounded(seconds.drawing), encoding: rounded(seconds.encoding) },
+    stills: stills.cells.map(({ frame }) => rounded(secondOf(plan, frame))),
+  }
+}
+
+function clipNotes({ clip, width, height }: Job, { format }: Film): string[] {
+  return [
+    ...(!clip!.format && format === 'webm'
+      ? ['WebM and not MP4: this browser writes no H.264, or none this large. Google Chrome does.']
+      : []),
+    ...(width % 2 || height % 2 ? ['A video needs even sides: its pictures are a pixel larger than asked.'] : []),
+  ]
+}
+
 /** Different inputs never share a page. The size counts where the page itself may ask for it. */
 function keyOf(job: Job, bundle: Bundle): string {
   const { software, input, options, folder, root, own, width, height } = job
@@ -239,10 +284,10 @@ function keyOf(job: Job, bundle: Bundle): string {
     .digest('hex')
 }
 
-function tooLong({ timeout, name }: Job, scene: Scene | undefined): string {
+function tooLong({ timeout, name, clip }: Job, scene: Scene | undefined): string {
   const lines = scene?.console.length ? `\nThe page wrote:\n${scene.console.join('\n')}` : ''
   if (scene)
-    return `The pictures of ${name} took more than ${timeout} s: ask for fewer or smaller ones, or a longer timeout.${lines}`
+    return `${clip ? 'The clip' : 'The pictures'} of ${name} took more than ${timeout} s: ask for ${clip ? 'fewer seconds, a lower fps, smaller pictures,' : 'fewer or smaller ones,'} or a longer timeout.${lines}`
   return (
     `${name} was not built within ${timeout} s. A page has to set \`window.ready = true\` when it has drawn, or to \`export const build\`; ` +
     `an endless loop in it ends here, too. For something large ask for a longer timeout.`

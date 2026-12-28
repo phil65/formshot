@@ -1,11 +1,14 @@
 /** The page's side of formshot, in every page: calls the entry's `build`, and puts the pictures of a scene on one sheet. */
-import type { Build, Built } from '../src/contract.js'
-import type { Failure, PageApi, Sheet, Summary } from '../src/scene.js'
+import type { ClipPlan } from '../src/clip.js'
+import type { Build, Built, Frame, Look } from '../src/contract.js'
+import type { Failure, Film, PageApi, Sheet, Summary } from '../src/scene.js'
 import type { Plan } from '../src/sheet.js'
 
 type Entry = { build?: Build }
 
 const PAPER = '#ffffff'
+/** `FILM` in `src/bundle.ts`. */
+const FILM = '/-/film.js'
 
 /** Mistakes of code, which no change of the input puts right. An `Error` or one of a library's own is a message for the caller. */
 const BUGS = [TypeError, RangeError, ReferenceError, SyntaxError, DOMException]
@@ -59,43 +62,131 @@ async function drawn(): Promise<void> {
   }
 }
 
-async function sheet(built: Built, plan: Plan): Promise<Sheet> {
+type Pen = CanvasRenderingContext2D
+
+function paper(width: number, height: number, background = PAPER): Pen {
   const canvas = document.createElement('canvas')
-  canvas.width = plan.width
-  canvas.height = plan.height
+  canvas.width = width
+  canvas.height = height
   const pen = canvas.getContext('2d')!
   pen.imageSmoothingQuality = 'high'
-  pen.fillStyle = plan.background ?? PAPER
-  pen.fillRect(0, 0, plan.width, plan.height)
-  const { width, height } = plan.size
-  const all = plan.cells.map(({ look }) => look)
-  const pictures: Sheet['pictures'] = []
-  for (const { look, label, x, y } of plan.cells) {
-    const began = performance.now()
-    const frame = { width, height, all, ...(plan.background && { background: plan.background }) }
-    const { picture, says = [], missing = [] } = await built.look(look, frame)
-    pen.drawImage(picture, x, y, width, height)
-    if (plan.line) {
-      pen.fillStyle = PAPER
-      pen.fillRect(x, y + height, width, plan.line)
-      pen.fillStyle = '#333'
-      pen.font = '14px sans-serif'
-      pen.fillText(label, x + 8, y + height + 16, width - 12)
-    }
-    pictures.push({ seconds: (performance.now() - began) / 1000, says, missing })
-  }
-  return { png: await base64(canvas), pictures }
+  pen.fillStyle = background
+  pen.fillRect(0, 0, width, height)
+  return pen
 }
 
-async function base64(canvas: HTMLCanvasElement): Promise<string> {
+/** A line of text under a picture that ends at `y`. */
+function write(pen: Pen, text: string, { x, y, width, line }: { x: number; y: number; width: number; line: number }) {
+  pen.fillStyle = PAPER
+  pen.fillRect(x, y, width, line)
+  pen.fillStyle = '#333'
+  pen.font = '14px sans-serif'
+  pen.fillText(text, x + 8, y + 16, width - 12)
+}
+
+/** `looks`: for each cell its own. */
+async function paint(pen: Pen, built: Built, plan: Plan, looks: Look[], frame: (cell: number) => Partial<Frame>) {
+  const { width, height } = plan.size
+  const pictures: Sheet['pictures'] = []
+  for (const [i, { label, x, y }] of plan.cells.entries()) {
+    const began = performance.now()
+    const given = { width, height, all: looks, ...(plan.background && { background: plan.background }), ...frame(i) }
+    const { picture, says = [], missing = [] } = await built.look(looks[i]!, given)
+    pen.drawImage(picture, x, y, width, height)
+    if (plan.line) write(pen, label, { x, y: y + height, width, line: plan.line })
+    pictures.push({ seconds: (performance.now() - began) / 1000, says, missing })
+  }
+  return pictures
+}
+
+async function sheet(built: Built, plan: Plan): Promise<Sheet> {
+  const pen = paper(plan.width, plan.height, plan.background)
+  const looks = plan.cells.map(({ look }) => look)
+  const pictures = await paint(pen, built, plan, looks, () => ({}))
+  return { png: await base64(await pngOf(pen.canvas)), pictures }
+}
+
+/** Lets go for a moment: whoever wants a clip ended is heard. A timer would take four milliseconds. */
+const breathe = () =>
+  new Promise((done) => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = done
+    port2.postMessage(0)
+  })
+
+/** The clip that is being drawn, and the one that is done. */
+let filming: { stopped: boolean } | undefined
+let video: Blob | undefined
+
+async function clip(built: Built, plan: ClipPlan): Promise<Film> {
+  const mine = { stopped: false }
+  filming = mine
+  video = undefined
+  const { sheet, from, fps, frames, stills } = plan
+  const times = { drawing: 0, encoding: 0 }
+  // Not by its name: the bundler would put it into every page.
+  const address = FILM
+  const { openFilm } = (await import(address)) as typeof import('./film.js')
+  const film = await openFilm({ width: sheet.width, height: sheet.height, fps }, plan.format)
+  try {
+    const pen = paper(sheet.width, sheet.height, sheet.background)
+    const still = paper(stills.width, stills.height)
+    // Every frame's looks are known from the start: what moves can be shown at one scale.
+    const looks = Array.from({ length: frames }, (_, i) =>
+      sheet.cells.map(({ look }) => ({ ...look, at: from + i / fps })),
+    )
+    const all = looks.flat()
+    const runs = sheet.cells.map((_, cell) => ({ fps, looks: looks.map((one) => one[cell]!) }))
+    const pictures: Sheet['pictures'] = sheet.cells.map(() => ({ seconds: 0, says: [], missing: [] }))
+    for (let i = 0; i < frames; i++) {
+      const began = performance.now()
+      const drawn = await paint(pen, built, sheet, looks[i]!, (cell) => ({ all, clip: runs[cell]! }))
+      for (const { label, x, y } of stills.cells.filter(({ frame }) => frame === i)) {
+        still.drawImage(pen.canvas, x, y, stills.size.width, stills.size.height)
+        write(still, label, { x, y: y + stills.size.height, width: stills.size.width, line: stills.line })
+      }
+      const done = performance.now()
+      await film.add(pen.canvas, i)
+      times.drawing += done - began
+      times.encoding += performance.now() - done
+      drawn.forEach((one, cell) => tell(pictures[cell]!, one, i === 0))
+      await breathe()
+      if (mine.stopped) throw new Error('Nobody waits for this clip any more.')
+    }
+    const last = performance.now()
+    video = await film.finish()
+    times.encoding += performance.now() - last
+    const { format, codec } = film
+    return {
+      ...{ png: await base64(await pngOf(still.canvas)), pictures, format, codec, bytes: video.size },
+      seconds: { drawing: times.drawing / 1000, encoding: times.encoding / 1000 },
+    }
+  } catch (error) {
+    await film.cancel().catch(() => {})
+    throw error
+  }
+}
+
+/** What the first frame says, and what is missing in any: a line that counts along would come with every frame. */
+function tell(to: Sheet['pictures'][number], { seconds, says, missing }: Sheet['pictures'][number], first: boolean) {
+  to.seconds += seconds
+  if (first) to.says = says
+  for (const line of missing) if (to.missing.length < 5 && !to.missing.includes(line)) to.missing.push(line)
+}
+
+async function pngOf(canvas: HTMLCanvasElement): Promise<Blob> {
   const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/png'))
   if (!blob) throw new RangeError('The sheet can not be written as a PNG')
+  return blob
+}
+
+async function base64(blob: Blob): Promise<string> {
   const reader = new FileReader()
   await new Promise((done) => {
     reader.onload = done
     reader.readAsDataURL(blob)
   })
-  return String(reader.result).split(',')[1]!
+  return String(reader.result).split(',')[1] ?? ''
 }
 
 export function begin(load: () => Promise<unknown>): void {
@@ -109,8 +200,8 @@ export function begin(load: () => Promise<unknown>): void {
         const { build } = await entry
         if (typeof build === 'function') built = await build(input, { options, file })
         else await drawn()
-        const { says = [], warnings = [], rows = [{}] } = built ?? {}
-        const summary: Summary = { looks: built !== undefined, renderer: rendererName(), says, warnings, rows }
+        const { says = [], warnings = [], rows = [{}], moves = false } = built ?? {}
+        const summary: Summary = { looks: built !== undefined, moves, renderer: rendererName(), says, warnings, rows }
         return summary
       } catch (error) {
         return failure(error)
@@ -122,6 +213,18 @@ export function begin(load: () => Promise<unknown>): void {
       } catch (error) {
         return failure(error)
       }
+    },
+    async clip(plan) {
+      try {
+        return await clip(built!, plan)
+      } catch (error) {
+        return failure(error)
+      }
+    },
+    piece: (from, to) => base64(video!.slice(from, to)),
+    stop() {
+      if (filming) filming.stopped = true
+      video = undefined
     },
   }
   Object.assign(window, { formshot: api })

@@ -25,6 +25,8 @@ export interface Frame {
   background?: string
   /** All pictures of the same sheet, this one among them: for whoever draws them at one scale. */
   all: Look[]
+  /** In a clip: this same picture in every frame, one after the other and this one among them. `all` has all of them, too. */
+  clip?: { fps: number; looks: Look[] }
 }
 
 export interface Taken {
@@ -39,6 +41,11 @@ export interface Taken {
 export interface Built {
   /** The picture from this camera. Cheap, called many times, and the same for the same look whatever came before. */
   look(look: Look, frame: Frame): Taken | Promise<Taken>
+  /**
+   * It can move: `look` has the second to show as `at`, a number, and draws just that one. Seconds are asked for in any order
+   * and as fast as they are drawn, so nothing may go by the clock, by `requestAnimationFrame` or by what was drawn before.
+   */
+  moves?: true
   /** What was built, with the names a view can use. */
   says?: string[]
   /** What looks wrong with it, and what to write instead. */

@@ -1,19 +1,22 @@
 /** One page with one thing built in it: it stays open for the next camera. */
 import type { BrowserContext, Page } from 'playwright-core'
-import type { Bundle } from './bundle.js'
+import { type Bundle, filmScript } from './bundle.js'
 import type { Opened } from './browser.js'
+import type { ClipPlan } from './clip.js'
 import type { Look } from './contract.js'
 import { ORIGIN, PageFiles } from './page-files.js'
 import type { Plan } from './sheet.js'
 import { messageOf, ShotError } from './shot-error.js'
 import { deadline, until } from './queue.js'
 import { unchanged } from './stamp.js'
-import type { Job, PictureFacts } from './types.js'
+import type { ClipFacts, Job, PictureFacts } from './types.js'
 
 /** What `pages/runtime.ts` answers. */
 export interface Summary {
   /** False: it only draws itself, and is photographed as it is. */
   looks: boolean
+  /** `look` takes the second to show. */
+  moves: boolean
   renderer: string | null
   says: string[]
   warnings: string[]
@@ -24,6 +27,8 @@ export interface Sheet {
   png: string
   pictures: Omit<PictureFacts, 'label' | 'look'>[]
 }
+/** A clip: `png` are its stills; the video stays in the page and is taken from there in pieces. */
+export interface Film extends Sheet, Pick<ClipFacts, 'format' | 'codec' | 'bytes' | 'seconds'> {}
 /** `bug`: nobody's mistake in the input, so the scene can't be trusted any more. */
 export interface Failure {
   failure: string
@@ -32,6 +37,11 @@ export interface Failure {
 export interface PageApi {
   build(input: unknown, options: Record<string, unknown>): Promise<Summary | Failure>
   take(plan: Plan): Promise<Sheet | Failure>
+  clip(plan: ClipPlan): Promise<Film | Failure>
+  /** Bytes of the video, as base64. */
+  piece(from: number, to: number): Promise<string>
+  /** Ends a clip that is being drawn, and forgets one that is done. */
+  stop(): void
 }
 
 /** A page that is broken, not a request that can be put right. */
@@ -45,6 +55,8 @@ export class Gone extends PageError {
 }
 
 const MOST_LINES = 40
+/** Bytes of a video that leave the page at once. */
+const PIECE = 4_000_000
 
 /** Chance as it falls every time: the same input gives the same picture. */
 const SAME_CHANCE = `{
@@ -149,14 +161,14 @@ export class Scene {
    * One after the other: a page has one canvas. Whoever gives up while it is the turn of others (`signal`) just leaves. In
    * its own turn only its time ends it (`late`), and the page with it: nothing else stops code that runs there.
    */
-  async take(plan: Plan, signal: AbortSignal, late: AbortSignal): Promise<Sheet> {
+  async #inTurn<T>(work: () => Promise<T>, signal: AbortSignal, late: AbortSignal): Promise<T> {
     let begun = false
     const turn = this.#turn.then(async () => {
       signal.throwIfAborted()
       if (this.#ended) throw new Gone('The page was closed because of another job.')
       begun = true
       try {
-        return await until(late, this.summary.looks ? this.#look(plan) : this.#photograph())
+        return await until(late, work())
       } catch (error) {
         if (late.aborted || error instanceof PageError) await this.kill()
         throw error
@@ -168,6 +180,43 @@ export class Scene {
       if (begun) return turn
       throw error
     })
+  }
+
+  take(plan: Plan, signal: AbortSignal, late: AbortSignal): Promise<Sheet> {
+    return this.#inTurn(() => (this.summary.looks ? this.#look(plan) : this.#photograph()), signal, late)
+  }
+
+  film(plan: ClipPlan, signal: AbortSignal, late: AbortSignal): Promise<Film & { video: Uint8Array }> {
+    return this.#inTurn(() => this.#film(plan, signal), signal, late)
+  }
+
+  /** Unlike a picture a clip can take long: it is ended between two frames when nobody waits for it any more. */
+  async #film(plan: ClipPlan, signal: AbortSignal): Promise<Film & { video: Uint8Array }> {
+    // Here, where it can say why it is missing.
+    await filmScript()
+    signal.throwIfAborted()
+    const stop = () =>
+      void this.page.evaluate(() => (window as unknown as { formshot: PageApi }).formshot.stop()).catch(() => {})
+    signal.addEventListener('abort', stop, { once: true })
+    try {
+      const answer = await this.#alive(
+        this.page.evaluate((given) => (window as unknown as { formshot: PageApi }).formshot.clip(given), plan),
+      )
+      signal.throwIfAborted()
+      if ('failure' in answer) throw this.#wrong(answer)
+      const pieces: Buffer[] = []
+      for (let from = 0; from < answer.bytes; from += PIECE) {
+        const ends = [from, from + PIECE] as const
+        const text = await this.#alive(
+          this.page.evaluate((at) => (window as unknown as { formshot: PageApi }).formshot.piece(...at), ends),
+        )
+        pieces.push(Buffer.from(text, 'base64'))
+      }
+      stop()
+      return { ...answer, video: Buffer.concat(pieces) }
+    } finally {
+      signal.removeEventListener('abort', stop)
+    }
   }
 
   async #look(plan: Plan): Promise<Sheet> {

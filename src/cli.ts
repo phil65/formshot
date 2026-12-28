@@ -1,7 +1,5 @@
 #!/usr/bin/env bun
 /** The command `formshot`. */
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
 import { answering, stopDaemon } from './daemon/client.js'
 import type { Status } from './daemon/protocol.js'
 import { factsText } from './facts.js'
@@ -11,6 +9,7 @@ import { readRequest } from './request.js'
 import { VERSION } from './root.js'
 import { shoot } from './shoot.js'
 import { messageOf, ShotError } from './shot-error.js'
+import { write } from './video.js'
 import { readWords } from './words.js'
 
 const print = (text: string) => say(`${text}\n`)
@@ -26,16 +25,18 @@ async function draw(args: string[]): Promise<void> {
   if (version) return print(VERSION)
   if (help || !(request.what as unknown[]).length) return print(HELP)
   const { kind, name } = readRequest(request)
-  if (['house', 'page'].includes(kind) && forPeople.length) {
+  // A page can move, too.
+  const strange = kind === 'house' ? forPeople : kind === 'page' ? forPeople.filter((flag) => flag !== 'at') : []
+  if (strange.length) {
     throw new ShotError(
-      `--${forPeople.join(', --')} ${forPeople.length > 1 ? 'are' : 'is'} for people, and this is a ${kind}.`,
+      `--${strange.join(', --')} ${strange.length > 1 ? 'are' : 'is'} for people, and this is a ${kind}.`,
     )
   }
-  const { png, facts } = await shoot(request, { daemon, signal: stopped.signal })
-  const path = resolve(out ?? `${plain(name)}.png`)
-  mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, png)
-  await print(json ? JSON.stringify({ path, ...facts }, null, 2) : `${path}\n${factsText(facts)}`)
+  const shot = await shoot(request, { daemon, signal: stopped.signal })
+  const { facts } = shot
+  const { path, stills } = write(out ?? `${plain(name)}.${facts.clip?.format ?? 'png'}`, shot)
+  if (json) return print(JSON.stringify({ path, stills, ...facts }, null, 2))
+  await print([path, ...(stills ? [`stills: ${stills}`] : []), factsText(facts)].join('\n'))
 }
 
 const statusText = ({ pid, version, seconds, jobs, scenes, browsers }: Status) =>

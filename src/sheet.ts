@@ -28,7 +28,7 @@ export interface SheetWishes {
   height: number
   background?: string | undefined
   labels?: boolean | undefined
-  across: boolean
+  across?: boolean | undefined
   wrap?: number | undefined
 }
 

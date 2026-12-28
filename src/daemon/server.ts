@@ -64,8 +64,9 @@ function listen(socket: string, idle: number, unlock: () => void): Daemon {
     clearTimeout(timer)
     jobs++
     try {
-      const { png, facts } = await studio.shoot((await request.json()) as Job, request.signal)
-      return Response.json({ png: Buffer.from(png).toString('base64'), facts } satisfies Answer)
+      const { png, video, facts } = await studio.shoot((await request.json()) as Job, request.signal)
+      const text = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64')
+      return Response.json({ png: text(png), ...(video && { video: text(video) }), facts } satisfies Answer)
     } catch (error) {
       // The client asks the next one.
       if (error instanceof StudioClosed)

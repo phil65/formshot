@@ -68,6 +68,20 @@ function line(log: BuildMessage | ResolveMessage): string {
   return `- ${message}${position ? ` (${position.file}:${position.line})` : ''}`
 }
 
+/** Where a page finds the script that makes videos. */
+export const FILM = '/-/film.js'
+let film: Promise<Uint8Array<ArrayBuffer>> | undefined
+
+/** `pages/film.ts` with mediabunny, for every page the same. Bundled once in a process, when the first clip is asked for. */
+export function filmScript(): Promise<Uint8Array<ArrayBuffer>> {
+  film ??= (async () => {
+    const built = await Bun.build({ entrypoints: [join(PAGES, 'film.ts')], target: 'browser' })
+    return new Uint8Array(await built.outputs[0]!.arrayBuffer())
+  })()
+  film.catch(() => (film = undefined))
+  return film
+}
+
 export interface Source {
   entry: string
   own: boolean

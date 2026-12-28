@@ -81,7 +81,8 @@ async function post(job: Job, socket: string, signal?: AbortSignal): Promise<Sho
   if (answer.status === 503) throw new Error('error' in said ? said.error : '')
   if ('error' in said && answer.status === 500) throw new DaemonFault(`${said.error} (${logPath()} has more)`)
   if ('error' in said) throw new ShotError(said.error)
-  return { png: Buffer.from(said.png, 'base64'), facts: said.facts }
+  const video = said.video === undefined ? undefined : Buffer.from(said.video, 'base64')
+  return { png: Buffer.from(said.png, 'base64'), facts: said.facts, ...(video && { video }) }
 }
 
 /** Throws a `ShotError` for what is wrong with the job, and `NoDaemon` when there is nobody to ask. */

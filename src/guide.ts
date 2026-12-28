@@ -10,16 +10,21 @@ export const ROWS_GUIDE = `Rows for people: pose (a, stand, arms-up, squat, sit,
 disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat), or orders with at: what they do from second 0 on, and the
 second to show ({orders: [{go: {to: [0, 0, 3]}}], at: 1.5}).`
 
+export const CLIP_GUIDE = `A clip is a video of the sheet over some seconds, for what moves: people with orders ({to: 3}, and rows: [{orders: [{go: {to: [0, 0,
+3]}}]}]), or a page whose build returns \`moves: true\`. The answer is the path of the video, and as the picture up to eight stills of it,
+each with its second. A single moment is cheaper: orders with at.`
+
 export const HELP = `formshot: pictures of 3D things from small text files.
 
   formshot villa.house.json --view south-east,ground,kitchen -o villa.png
   formshot '{body: {build: woman}}' --view front,face --mood smile -o anna.png
   formshot anna.person.yaml bruno.person.yaml --pose stand,sit
+  formshot anna.person.yaml --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
   formshot scene.ts                 a page of your own: it draws, then sets window.ready = true
   formshot mcp                      a server with one tool, over stdio
   formshot daemon status|stop|run   the process that keeps the browser and the scenes
 
-Prints the path of the picture and what there is to say about it. What is drawn: a house (formhouse), one or several
+Prints the path of the picture (or of the video and its stills) and what there is to say about it. What is drawn: a house (formhouse), one or several
 people (formfolk), or a file of code; as a file, or as the text itself in braces.
 
   -o, --out FILE      default: the name of the input with .png, in this folder
@@ -30,11 +35,14 @@ people (formfolk), or a file of code; as a file, or as the text itself in braces
   --root FOLDER       files are read from the input's own folder only; this allows a wider one (for ../logo.svg)
   --software          without the graphics card: slower, the same picture on every run
   --no-daemon         draw in this process, in a browser for this picture only
+  --clip 0..3         a video of these seconds: people with --order, or a page that moves; -o walk.mp4 (H.264) or
+                      walk.webm (VP9), and beside it walk.stills.png, up to eight frames with their seconds; --fps 24
   --background COLOR  behind people
   --labels, --no-labels   what each picture shows, written under it (default: with more than one)
-  --across            rows side by side, their views below each other; --wrap N: so many side by side
+  --across            rows side by side, their views below each other; --wrap N: so many side by side.
+                      A clip of several people does that by itself
   --row '{…}'         a row of the sheet: what is different in it; several times
-  --timeout SECONDS   default 60
+  --timeout SECONDS   default 60, for a clip and one more for each frame
   --json              the facts as JSON
 
 For people, each value a row (several with commas):

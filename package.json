@@ -47,6 +47,7 @@
   "dependencies": {
     "formfolk": "^0.2.1",
     "formhouse": "^0.9.1",
+    "mediabunny": "^1.66.8",
     "playwright-core": "^1.66.1",
     "three": "^0.188.0",
     "yaml": "^2.9.1"
@@ -58,6 +59,7 @@
   "keywords": [
     "screenshot",
     "render",
+    "video",
     "three",
     "3d",
     "agent",

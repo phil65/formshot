@@ -12,11 +12,13 @@ export const house = exampleHouse
 export const anna = EXAMPLES.find(({ name }) => name === 'anna')!.text
 
 /** For one file of tests: draws in a browser that is closed after it. */
-export function studioOf(options?: StudioOptions): (request: Request, on?: Studio) => Promise<Shot> {
+export function studioOf(
+  options?: StudioOptions,
+): (request: Request, on?: Studio, signal?: AbortSignal) => Promise<Shot> {
   patient()
   const studio = new Studio(options)
   afterAll(() => studio.close())
-  return (request, on = studio) => on.shoot(readRequest({ ...SMALL, ...request }))
+  return (request, on = studio, signal) => on.shoot(readRequest({ ...SMALL, ...request }), signal)
 }
 
 /** Width and height, as the file says them. */

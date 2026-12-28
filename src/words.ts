@@ -1,9 +1,11 @@
 /** The words of the command, read into a request. */
 import { parseArgs } from 'node:util'
+import { FPS } from './clip.js'
 import type { Look } from './contract.js'
 import { isText, readText } from './request.js'
 import { messageOf, ShotError } from './shot-error.js'
-import type { Request } from './types.js'
+import type { ClipWish, Request } from './types.js'
+import { clipFor } from './video.js'
 
 const YES = { type: 'boolean' } as const
 const WORD = { type: 'string' } as const
@@ -33,6 +35,8 @@ const OPTIONS = {
   body: WORD,
   order: WORDS,
   at: WORDS,
+  clip: WORD,
+  fps: WORD,
 } as const
 
 export interface Command {
@@ -76,6 +80,19 @@ function sizeIn(text: string): Pick<Request, 'width' | 'height'> {
   return { width: Number(found[1]), height: Number(found[2]) }
 }
 
+/** `0..3`, or only `3`. */
+function clipIn(text: string | undefined, fps: string | undefined): ClipWish | undefined {
+  if (text === undefined) {
+    if (fps !== undefined)
+      throw new ShotError(`--fps is for a clip, which needs its seconds: --clip 0..3 --fps ${fps}.`)
+    return undefined
+  }
+  const parts = text.split('..')
+  if (parts.length > 2) throw new ShotError(`--clip takes the seconds from and to, like 0..3, not "${text}".`)
+  const [from, to] = parts.length === 2 ? parts : ['0', text]
+  return { from: number(from!, 'clip'), to: number(to!, 'clip'), fps: fps === undefined ? FPS : number(fps, 'fps') }
+}
+
 /** `jaw_drop=0.6,lip_corner_puller_l`: one face; without a number it is 1. */
 function shapesIn(text: string): Record<string, number> {
   return Object.fromEntries(
@@ -113,6 +130,7 @@ export function readWords(args: string[]): Command {
     ...{ pose: all(values.pose), mood: all(values.mood), shapes: (values.shape ?? []).map(shapesIn) },
     ...{ shading: all(values.shading), at },
   }).map((one) => (orders ? { ...one, orders } : one))
+  const clip = clipFor(values.out, clipIn(values.clip, values.fps))
   // Several people who move: a row for each, their seconds side by side.
   const moving = orders !== undefined && positionals.length > 1 && at.length > 0
   const request: Request = {
@@ -120,6 +138,7 @@ export function readWords(args: string[]): Command {
     ...(values.kind !== undefined && { kind: values.kind }),
     ...(view && { views: all(view).map((one) => (isText(one) ? (inBraces(one) as Look) : one)) }),
     rows: row ? row.flatMap((text) => rows.map((one) => ({ ...one, ...(inBraces(text) as Look) }))) : rows,
+    ...(clip && { clip }),
     ...(body !== undefined && { options: { body } }),
     ...(size !== undefined && sizeIn(size)),
     ...(values.background !== undefined && { background: values.background }),

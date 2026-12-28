@@ -12,6 +12,8 @@ export interface Kind {
   height: number
   /** Without one, the file itself is the entry. */
   entry?: string
+  /** Why there is no clip of one, and what to do instead. */
+  still?: string
   /** Several of them can be in one picture. */
   several: boolean
   file: RegExp
@@ -24,6 +26,8 @@ const has = (data: Record<string, unknown>, ...fields: string[]) => fields.some(
 export const KINDS: readonly Kind[] = [
   {
     ...{ name: 'house', width: 1024, height: 768, entry: join(PAGES, 'house.ts'), several: false },
+    still:
+      'There are no clips of a house yet: ask for several views (--view south,ground), or move a camera in a page of your own that returns `moves: true` (docs/design.md, "The page contract").',
     file: /\.(house\.(json|ya?ml)|haus)$/i,
     holds: (data) => has(data, 'floors', 'roofs', 'housewizard'),
   },

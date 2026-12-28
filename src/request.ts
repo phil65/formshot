@@ -2,11 +2,12 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { basename, dirname, resolve } from 'node:path'
 import { parse } from 'yaml'
+import { FPS, framesOf } from './clip.js'
 import type { Look } from './contract.js'
 import { type Kind, kindNamed, KINDS } from './kinds.js'
 import { placeOf } from './root-of.js'
 import { messageOf, ShotError } from './shot-error.js'
-import type { Job, Request } from './types.js'
+import type { Clip, Job, Request } from './types.js'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -100,7 +101,16 @@ function numberIn(value: unknown, field: string, usual: number, [least, most]: [
 }
 
 const FIELDS: Record<keyof Request, 'any' | 'string' | 'boolean' | 'record'> = {
-  ...{ what: 'any', kind: 'string', views: 'any', rows: 'any', options: 'record', width: 'any', height: 'any' },
+  ...{
+    what: 'any',
+    kind: 'string',
+    views: 'any',
+    rows: 'any',
+    clip: 'record',
+    options: 'record',
+    width: 'any',
+    height: 'any',
+  },
   ...{
     background: 'string',
     labels: 'boolean',
@@ -122,6 +132,29 @@ function checkFields(request: Record<string, unknown>): void {
     if (!right)
       throw new ShotError(`${field} is ${sort === 'record' ? 'an object' : `a ${sort}`}, not ${JSON.stringify(value)}.`)
   }
+}
+
+const CLIP_FIELDS = ['from', 'to', 'fps', 'format']
+
+function clipOf({ clip, views, rows }: Request, { name, still }: Kind): Clip | undefined {
+  if (clip === undefined) return undefined
+  if (still) throw new ShotError(still)
+  const strange = Object.keys(clip).find((key) => !CLIP_FIELDS.includes(key))
+  if (strange) throw new ShotError(`A clip has no "${strange}". There are: ${CLIP_FIELDS.join(', ')}, like {to: 3}.`)
+  if (clip.to === undefined) throw new ShotError('A clip needs the second it goes to: --clip 0..3 (clip: {to: 3}).')
+  if (clip.format !== undefined && !['mp4', 'webm'].includes(clip.format))
+    throw new ShotError(`The format of a clip is mp4 or webm, not ${JSON.stringify(clip.format)}.`)
+  if ([views, rows].flat().some((look) => isRecord(look) && look.at !== undefined))
+    throw new ShotError(`A clip of a ${name} goes through its own seconds: leave out at, or the clip.`)
+  const second: [number, number] = [0, 86_400]
+  const wanted = {
+    from: numberIn(clip.from, 'clip.from', 0, second),
+    to: numberIn(clip.to, 'clip.to', 0, second),
+    fps: numberIn(clip.fps, 'clip.fps', FPS, [1, 120]),
+    ...(clip.format && { format: clip.format }),
+  }
+  framesOf(wanted)
+  return wanted
 }
 
 function libIn(lib: string, cwd: string): string {
@@ -146,6 +179,7 @@ export function readRequest(request: Request, cwd = process.cwd()): Job {
   if (!kind.entry && !(first.path && isCode(first.path))) {
     throw new ShotError(`A page is a file with code (.ts, .js), not ${first.path ?? 'a text'}.`)
   }
+  const clip = clipOf(request, kind)
   return {
     kind: kind.name,
     entry: kind.entry ?? first.path!,
@@ -159,14 +193,16 @@ export function readRequest(request: Request, cwd = process.cwd()): Job {
     options: request.options ?? {},
     views: lookList(request.views, 'views') ?? [{}],
     rows: lookList(request.rows, 'rows') ?? [{}],
+    ...(clip && { clip }),
     width: Math.round(numberIn(request.width, 'width', kind.width, [16, 8192])),
     height: Math.round(numberIn(request.height, 'height', kind.height, [16, 8192])),
     ...(request.background !== undefined && { background: request.background }),
     ...(request.labels !== undefined && { labels: request.labels }),
-    across: request.across ?? false,
+    ...(request.across !== undefined && { across: request.across }),
     ...(request.wrap !== undefined && { wrap: Math.round(numberIn(request.wrap, 'wrap', 1, [1, 1000])) }),
     ...(request.lib !== undefined && { lib: libIn(request.lib, cwd) }),
     software: request.software ?? false,
-    timeout: numberIn(request.timeout, 'timeout', 60, [1, 3600]),
+    // A frame in software takes up to about a second.
+    timeout: numberIn(request.timeout, 'timeout', Math.min(3600, 60 + (clip ? framesOf(clip) : 0)), [1, 3600]),
   }
 }

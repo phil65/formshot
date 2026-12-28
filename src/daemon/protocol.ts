@@ -13,5 +13,5 @@ export interface Status {
   browsers: number
 }
 
-/** `png` is base64. `error` is for the caller, as a `ShotError` says it. */
-export type Answer = { png: string; facts: Facts } | { error: string }
+/** `png` and `video` are base64. `error` is for the caller, as a `ShotError` says it. */
+export type Answer = { png: string; video?: string; facts: Facts } | { error: string }

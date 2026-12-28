@@ -1,15 +1,17 @@
 /** The MCP server (`formshot mcp`): one tool, JSON-RPC 2.0 in lines over stdio. The daemon does the work. */
-import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { factsText } from './facts.js'
 import { forModel, LONGEST, longestIn } from './for-model.js'
-import { ROWS_GUIDE, VIEWS_GUIDE } from './guide.js'
+import { CLIP_GUIDE, ROWS_GUIDE, VIEWS_GUIDE } from './guide.js'
 import { say } from './output.js'
 import { until } from './queue.js'
 import { VERSION } from './root.js'
 import { shoot } from './shoot.js'
 import { messageOf, ShotError } from './shot-error.js'
-import type { Request } from './types.js'
+import type { Facts, Request } from './types.js'
+import { clipFor, write, type Written } from './video.js'
 
 /** Stateless: the version travels with every request. */
 const NEWEST = '2026-07-28'
@@ -54,7 +56,9 @@ export const TOOL = {
 
 ${VIEWS_GUIDE}
 
-${ROWS_GUIDE}`,
+${ROWS_GUIDE}
+
+${CLIP_GUIDE}`,
   inputSchema: {
     type: 'object',
     properties: {
@@ -73,6 +77,21 @@ ${ROWS_GUIDE}`,
         type: 'array',
         items: { type: 'object' },
         description: 'The rows of the sheet: what is different in each, {pose: sit}.',
+      },
+      clip: {
+        type: 'object',
+        description: 'A video of these seconds instead of a picture, and its stills as the picture.',
+        properties: {
+          from: number('Second. Default 0.'),
+          to: number('Second.'),
+          fps: number('Frames a second. Default 24.'),
+          format: {
+            type: 'string',
+            enum: ['mp4', 'webm'],
+            description: 'Without save, whose name says it. Default: mp4, where the browser can write it.',
+          },
+        },
+        required: ['to'],
       },
       options: { type: 'object', description: 'For the building: {body: coarse} grows people with fewer vertices.' },
       width: number('Of one picture, in pixels.'),
@@ -94,37 +113,57 @@ ${ROWS_GUIDE}`,
           "Files are read from the input's own folder only (for a text: the working folder); this allows a wider one that has it in it.",
       },
       software: { type: 'boolean', description: 'Without the graphics card: slower, the same picture on every run.' },
-      timeout: number('Seconds it may take. Default 60.'),
+      timeout: number('Seconds it may take. Default 60, and for a clip one more for each frame.'),
       longest: number(
         `Pixels of the long side of the picture in the answer. Default ${LONGEST}: more than models look at helps nobody.`,
       ),
-      save: { ...words, description: 'Also writes the picture to this path, as PNG and in full size.' },
+      save: {
+        ...words,
+        description:
+          'Also writes the picture to this path, as PNG and in full size. For a clip the path of the video, .mp4 or .webm; without it that is a temporary file, which the text names.',
+      },
     },
     required: ['what'],
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
 } as const
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
 const failed = (text: string): ToolResult => ({ content: [{ type: 'text', text }], isError: true })
+
+/** Where a clip goes that nobody named a file for: a video can only be answered as a path. */
+const temporary = ({ clip }: Facts) => join(mkdtempSync(join(tmpdir(), 'formshot-')), `clip.${clip!.format}`)
+
+function filesText(files: Written | undefined, whole: boolean): string[] {
+  if (!files) return []
+  const { path, stills } = files
+  if (stills) return [`${path} is the video`, `${stills} has its stills`]
+  return [whole ? path : `${path} has the whole picture, as PNG`]
+}
 
 /** Never throws: what is wrong is an answer, too. */
 export async function callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
   if (name !== TOOL.name) return failed(`There is no tool "${name}", only ${TOOL.name}.`)
-  const { save, longest, ...request } = args
+  const { save, longest, ...given } = args
   try {
     if (save !== undefined && (typeof save !== 'string' || !save)) throw new ShotError('save is the path of a file.')
     const most = longestIn(longest)
-    const { png, facts } = await shoot(request as unknown as Request, { daemon: true, ...(signal && { signal }) })
-    const path = save === undefined ? undefined : resolve(save)
-    if (path) {
-      mkdirSync(dirname(path), { recursive: true })
-      writeFileSync(path, png)
-    }
+    const request = given as unknown as Request
+    const clip = isRecord(request.clip) || !request.clip ? clipFor(save, request.clip) : request.clip
+    const shot = await shoot({ ...request, ...(clip && { clip }) }, { daemon: true, ...(signal && { signal }) })
+    const { png, facts } = shot
+    const to = save ?? (facts.clip && temporary(facts))
+    const files = to === undefined ? undefined : write(to, shot)
     const { bytes, mimeType, width, height } = await forModel(png, facts, most)
     const whole = width === facts.width && mimeType === 'image/png'
-    const sent = `sent as ${mimeType === 'image/png' ? 'PNG' : 'JPEG'}, ${width} x ${height}`
-    const file = path ? [`${path}${whole ? '' : ' has the whole picture, as PNG'}`] : []
-    const text = [...file, factsText(facts), whole ? '' : `${sent}${path ? '' : '; save: PATH writes it whole'}`]
+    const sent = whole ? '' : `sent as ${mimeType === 'image/png' ? 'PNG' : 'JPEG'}, ${width} x ${height}`
+    const text = [
+      ...filesText(files, whole),
+      factsText(facts),
+      sent && !files ? `${sent}; save: PATH writes it whole` : sent,
+    ]
     return {
       content: [
         { type: 'image', data: Buffer.from(bytes).toString('base64'), mimeType },
@@ -135,9 +174,6 @@ export async function callTool(name: string, args: Record<string, unknown>, sign
     return failed(messageOf(error))
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** Null: a notification, which has no answer. */
 export async function handleRequest(

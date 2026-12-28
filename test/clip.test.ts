@@ -1,0 +1,145 @@
+import { expect, test } from 'bun:test'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { ALL_FORMATS, BufferSource, EncodedPacketSink, Input } from 'mediabunny'
+import { readRequest, type Request } from '../src/index.js'
+import { planClip } from '../src/clip.js'
+import { readWords } from '../src/words.js'
+import { anna, sizeOf, studioOf } from './studio.js'
+
+const draw = studioOf()
+
+const folder = mkdtempSync(join(tmpdir(), 'formshot-'))
+function page(name: string, text: string): string {
+  const path = join(folder, name)
+  writeFileSync(path, text)
+  return path
+}
+const ball = page(
+  'ball.ts',
+  `export async function build() {
+    const canvas = document.createElement('canvas')
+    return {
+      moves: true,
+      async look({ at = 0, wait = 0 }, { width, height }) {
+        await new Promise((done) => setTimeout(done, wait))
+        canvas.width = width; canvas.height = height
+        const pen = canvas.getContext('2d')
+        pen.fillStyle = 'crimson'
+        pen.fillRect(at * 100, height / 2, 30, 30)
+        return { picture: canvas, says: ['at ' + at] }
+      },
+    }
+  }`,
+)
+
+/** What a program that plays it would find, without decoding. */
+async function inside(video: Uint8Array) {
+  const input = new Input({ source: new BufferSource(video), formats: ALL_FORMATS })
+  const track = (await input.getPrimaryVideoTrack())!
+  const frames: { at: number; bytes: string }[] = []
+  for await (const packet of new EncodedPacketSink(track).packets())
+    frames.push({ at: packet.timestamp, bytes: Buffer.from(packet.data).toString('base64') })
+  return {
+    ...{ codec: await track.getCodec(), width: await track.getCodedWidth(), height: await track.getCodedHeight() },
+    frames,
+  }
+}
+
+const webm = { to: 0.5, fps: 8, format: 'webm' } as const
+
+test('a person who walks: a video, its stills, and the same again from the scene that is kept', async () => {
+  const request: Request = {
+    ...{ what: anna, options: { body: 'coarse' }, views: ['side'], clip: webm },
+    rows: [{ orders: [{ go: { to: [0, 0, 3] } }] }],
+  }
+  const { png, video, facts } = await draw(request)
+  const found = await inside(video!)
+  expect(found).toMatchObject({ codec: 'vp9', width: 160, height: 120 })
+  expect(found.frames.map(({ at }) => at)).toEqual([0, 0.125, 0.25, 0.375])
+  expect(sizeOf(png)).toEqual([640, 142])
+  expect([facts.width, facts.height]).toEqual([640, 142])
+  expect(facts.clip).toMatchObject({ format: 'webm', frames: 4, fps: 8, from: 0, to: 0.5, bytes: video!.length })
+  expect(facts.clip!.stills).toEqual([0, 0.125, 0.25, 0.375])
+  expect(facts.pictures[0]!.says[0]).toContain('Anna')
+
+  const again = await draw(request)
+  expect(again.facts.kept).toBe(true)
+  expect((await inside(again.video!)).frames).toEqual(found.frames)
+  expect(Buffer.from(again.png).equals(Buffer.from(png))).toBe(true)
+  // They are other frames, not one drawn four times.
+  expect(new Set(found.frames.map(({ bytes }) => bytes)).size).toBe(4)
+  await expect(draw({ ...request, rows: [{}] })).rejects.toThrow('Nobody moves in this clip')
+})
+
+test('a page that says it moves; sides are even, and what it says comes once', async () => {
+  const { png, video, facts } = await draw({ what: ball, clip: { ...webm, from: 1, to: 2 }, width: 161, height: 121 })
+  expect(await inside(video!)).toMatchObject({ width: 162, height: 122, frames: { length: 8 } })
+  expect(sizeOf(png)).toEqual([648, 288])
+  expect(facts.pictures[0]!.says).toEqual(['at 1'])
+  expect(facts.notes.join()).toContain('even sides')
+  const still = page(
+    'still.ts',
+    'export const build = () => ({ look: () => ({ picture: new OffscreenCanvas(9, 9) }) })',
+  )
+  await expect(draw({ what: still, clip: webm })).rejects.toThrow('has to return `moves: true`')
+  const plain = page('plain.ts', 'window.ready = true')
+  await expect(draw({ what: plain, clip: webm })).rejects.toThrow("is photographed as it is and can't move")
+})
+
+test('one that nobody waits for ends between two frames, and the scene stays', async () => {
+  await draw({ what: ball })
+  const stop = new AbortController()
+  setTimeout(() => stop.abort(new Error('nobody waits')), 1000)
+  const long = { what: ball, rows: [{ wait: 100 }], clip: { to: 60, fps: 10, format: 'webm' as const } }
+  const began = performance.now()
+  await expect(draw(long, undefined, stop.signal)).rejects.toThrow('nobody waits')
+  const { facts } = await draw({ what: ball })
+  expect(facts.kept).toBe(true)
+  // All of it would take a minute.
+  expect(performance.now() - began).toBeLessThan(30_000)
+})
+
+const mp4 = await draw({ what: ball, clip: { ...webm, format: 'mp4' } }).catch((error: Error) => error)
+
+test('without H.264 the message says what to write, and without a wish it is a WebM', async () => {
+  const { facts } = await draw({ what: ball, clip: { to: 0.5, fps: 8 } })
+  expect(facts.clip!.format).toBe(mp4 instanceof Error ? 'webm' : 'mp4')
+  if (mp4 instanceof Error) expect(mp4.message).toContain('write a .webm instead')
+})
+
+test.skipIf(mp4 instanceof Error)('an MP4, where the browser has H.264', async () => {
+  const { video, facts } = mp4 as Exclude<typeof mp4, Error>
+  expect(await inside(video!)).toMatchObject({ codec: 'avc', width: 160, height: 120, frames: { length: 4 } })
+  expect(facts.clip!.codec).toStartWith('avc1.')
+})
+
+test('what is wrong with a clip is said before anything is drawn', () => {
+  const read = (request: Partial<Request>) => () => readRequest({ what: '{body: {build: man}}', ...request })
+  expect(read({ what: '{floors: []}', clip: { to: 1 } })).toThrow('There are no clips of a house yet')
+  expect(read({ clip: { to: 200 } })).toThrow('at most 3600 frames, not 4800')
+  expect(read({ clip: { from: 3, to: 1 } })).toThrow('make it longer')
+  expect(read({ clip: { too: 3 } as never })).toThrow('A clip has no "too"')
+  expect(read({ clip: { to: 1 }, rows: [{ at: 1 }] })).toThrow('leave out at')
+  expect(read({ clip: { to: 3 } })().timeout).toBe(60 + 72)
+  const large = read({ clip: { to: 100 }, width: 1920, height: 1080 })()
+  expect(() => planClip(large, large.clip!, [{}])).toThrow('5.0 billion pixels, and a clip has at most 2.0 billion')
+})
+
+test('the words of a clip, and the name that says its format', () => {
+  const clip = (...words: string[]) => readWords(['{}', ...words]).request.clip
+  expect(clip('--clip', '1..3', '--fps', '12', '-o', 'a.webm')).toEqual({ from: 1, to: 3, fps: 12, format: 'webm' })
+  expect(clip('--clip', '3')).toEqual({ from: 0, to: 3, fps: 24 })
+  expect(() => clip('--clip', '0..3', '-o', 'a.png')).toThrow('.mp4 (H.264) or .webm (VP9)')
+  expect(() => clip('-o', 'a.mp4')).toThrow('--clip 0..3')
+  expect(() => clip('--fps', '12')).toThrow('--clip 0..3 --fps 12')
+})
+
+test('several people are beside each other, and few of many frames are stills', () => {
+  const job = readRequest({ what: ['{body: {build: man}}', '{body: {build: woman}}'], clip: { to: 3 } })
+  const { sheet, stills } = planClip(job, job.clip!, [{ who: 0 }, { who: 1 }])
+  expect([sheet.width, sheet.height]).toEqual([800, 662])
+  expect(stills.cells.map(({ frame }) => frame)).toEqual([0, 10, 20, 30, 41, 51, 61, 71])
+  expect(stills.cells[4]).toMatchObject({ label: '1.71 s', x: 0, y: 353 })
+})

@@ -6,7 +6,7 @@ import { realpathSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { BrowserContext, Route } from 'playwright-core'
-import type { Bundle } from './bundle.js'
+import { type Bundle, FILM, filmScript } from './bundle.js'
 import { isIn } from './root-of.js'
 import { messageOf } from './shot-error.js'
 import { stampOf } from './stamp.js'
@@ -63,6 +63,8 @@ export class PageFiles {
     if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: html(this.bundle.start) })
     const own = this.bundle.files.get(url.pathname)
     if (own) return route.fulfill({ contentType: own.type, body: Buffer.from(own.body) })
+    if (url.pathname === FILM)
+      return route.fulfill({ contentType: 'text/javascript', body: Buffer.from(await filmScript()) })
     if (url.pathname === FILE) return this.#file(route, url.searchParams.get('name') ?? '', true)
     let name: string
     try {

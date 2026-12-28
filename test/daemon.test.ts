@@ -75,13 +75,16 @@ test('the MCP server gives the picture and the facts', async () => {
   send(2, 'tools/list', {})
   send(3, 'tools/call', call)
   send(4, 'tools/call', { name: 'take_picture', arguments: { what: 'nothing.yaml' } })
+  const clip = { to: 0.5, fps: 4, format: 'webm' }
+  const walk = { what: person, rows: [{ orders: [{ go: { to: [0, 0, 3] } }] }], clip, options: { body: 'coarse' } }
+  send(5, 'tools/call', { name: 'take_picture', arguments: { ...SMALL, ...walk } })
   child.stdin.end()
   const answers = (await textOf(child.stdout))
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line))
   const result = (id: number) => answers.find((one) => one.id === id).result
-  expect(answers).toHaveLength(4)
+  expect(answers).toHaveLength(5)
   expect(result(1)).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'formshot' } })
   expect(result(2).tools).toHaveLength(1)
   const [image, text] = result(3).content
@@ -92,6 +95,14 @@ test('the MCP server gives the picture and the facts', async () => {
   expect(text.text).toEndWith('sent as PNG, 80 x 60')
   expect(text.text).toContain('scene was there')
   expect(result(4)).toMatchObject({ isError: true })
+
+  // Of a clip the stills are the picture, and the video is a file that the text names.
+  const [stills, paths] = result(5).content
+  expect(sizeOf(Buffer.from(stills.data, 'base64'))).toEqual([320, 142])
+  const video = /^(\S+\.webm) is the video$/m.exec(paths.text)![1]!
+  expect(paths.text).toContain(`${video.replace('.webm', '.stills.png')} has its stills`)
+  // The mark of its container.
+  expect(Buffer.from(await Bun.file(video).bytes()).readUInt32BE(0)).toBe(0x1a45dfa3)
 })
 
 test('it leaves nothing behind, and one that was killed is replaced by one', async () => {
