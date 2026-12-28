@@ -2,7 +2,6 @@
 
 ## [Unreleased]
 
-- `--no-words` (`words: false`): a film without what it says (`say`) written onto its pictures.
 - formfolk 0.5 comes with formshot: people run, start and stop with a shift of weight, roll their feet and stand on slopes
   as it moves them now. A way takes about a second longer than with 0.2; `--order 'go: {to: [0, 0, 4], seconds: 6}'` gives
   it its time.

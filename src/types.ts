@@ -44,8 +44,6 @@ export interface Request {
   background?: string
   /** What each picture shows, written under it. Default: when there is more than one. */
   labels?: boolean
-  /** What a film says (`say`), written onto its pictures. Default: yes; `false` for a picture or a video without them. */
-  words?: boolean
   /** The rows side by side, the views below each other. Default: in a clip with several rows. */
   across?: boolean
   /** With `across`: so many side by side, the next ones below. */
@@ -81,7 +79,6 @@ export interface Job {
   height: number
   background?: string
   labels?: boolean
-  words?: boolean
   across?: boolean
   wrap?: number
   lib?: string

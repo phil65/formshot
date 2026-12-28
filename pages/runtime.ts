@@ -91,15 +91,7 @@ async function paint(pen: Pen, built: Built, plan: Plan, looks: Look[], frame: (
   const pictures: (Sheet['pictures'][number] & { dark: boolean })[] = []
   for (const [i, { label, x, y }] of plan.cells.entries()) {
     const began = performance.now()
-    const { background, words } = plan
-    const given = {
-      width,
-      height,
-      all: looks,
-      ...(background && { background }),
-      ...(words === false && { words }),
-      ...frame(i),
-    }
+    const given = { width, height, all: looks, ...(plan.background && { background: plan.background }), ...frame(i) }
     const { picture, says = [], missing = [], dark = false } = await built.look(looks[i]!, given)
     pen.drawImage(picture, x, y, width, height)
     if (plan.line) write(pen, label, { x, y: y + height, width, line: plan.line })

@@ -75,11 +75,6 @@ test('a span of it, and single seconds as pictures', async () => {
   const { facts, video } = await draw({ what: house(), film: tour, rows: [{ at: 0.2 }, { at: 0.8 }] })
   expect(video).toBeUndefined()
   expect(facts.pictures.map(({ says }) => says)).toEqual([['second 0.2 of 1, shot 1'], ['second 0.8 of 1, shot 2']])
-  // "Come in" is written onto second 0.2, unless nobody wants it there.
-  const said = { what: house(), film: tour, rows: [{ at: 0.2 }] }
-  const [written, again, silent] = [await draw(said), await draw(said), await draw({ ...said, words: false })]
-  expect(Buffer.compare(written.png, again.png)).toBe(0)
-  expect(Buffer.compare(written.png, silent.png)).not.toBe(0)
   await expect(draw({ what: house(), film: tour, rows: [{ at: 3 }] })).rejects.toThrow('from 0 to 1 s, not to 3')
 })
 
