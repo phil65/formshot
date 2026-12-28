@@ -34,7 +34,7 @@ export const KINDS: readonly Kind[] = [
     ...{ name: 'person', width: 400, height: 640, entry: join(PAGES, 'person.ts') },
     ...{ several: true, films: false },
     file: /\.person\.(json|ya?ml)$/i,
-    holds: (data) => has(data, 'body', 'face', 'wear', 'hair', 'skin', 'style', 'manner', 'seed'),
+    holds: (data) => has(data, 'body', 'face', 'wear', 'hair', 'skin', 'style', 'manner', 'seed', 'look'),
   },
   {
     ...{ name: 'page', width: 1024, height: 768, several: false, films: true },

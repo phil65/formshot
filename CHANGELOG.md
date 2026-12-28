@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
-- formfolk 0.7 comes with formshot: people run, start and stop with a shift of weight, roll their feet and stand on slopes
+- formfolk 0.8 comes with formshot: people run, start and stop with a shift of weight, roll their feet and stand on slopes
   as it moves them now, step back and aside to a place near them (`--order 'go: {to: [0, 0, -0.4]}'`) and turn on the spot
-  in four steps; tops hang, and long hair stays whole when head or trunk turn. A way takes about a second longer than with 0.2; `--order 'go: {to: [0, 0, 4], seconds: 6}'` gives
-  it its time.
+  in four steps; tops hang, and long hair stays whole when head or trunk turn. A way takes about a second longer than
+  with 0.2; `--order 'go: {to: [0, 0, 4], seconds: 6}'` gives it its time. A person who says `look: puppet` is drawn as
+  a simple round figure.
 - formhouse 0.13 comes with formshot: a house can name one of its 18 standard pieces (`from: sofa`) without a file.
 - Codex sees the MCP tool: a discovery (`server/discover`, MCP 2026-07-28) now says `resultType`, `ttlMs` and `cacheScope`,
   which Codex's client requires; without them it dropped the server without a word.
