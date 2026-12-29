@@ -34,7 +34,8 @@ export function createStudio(): Studio {
   // Lamps only: mirrored surroundings would take a software renderer seconds to prepare.
   const fill = new DirectionalLight(0xe8f0ff, 0.7)
   const key = keyLamp()
-  scene.add(new HemisphereLight(0xffffff, 0xb5aea6, 1.55), fill, fill.target, key, key.target, floor())
+  const ground = floor()
+  scene.add(new HemisphereLight(0xffffff, 0xb5aea6, 1.55), fill, fill.target, key, key.target, ground)
 
   return {
     renderer,
@@ -50,6 +51,8 @@ export function createStudio(): Studio {
       }
       put(key, -2, 3.2, 2.6)
       put(fill, 3, 0.6, 2)
+      // The floor that takes the shadows is under whoever goes far, too.
+      ground.position.set(centre.x, 0, centre.z)
     },
     draw(camera, { width, height, background }) {
       renderer.setSize(width, height, false)

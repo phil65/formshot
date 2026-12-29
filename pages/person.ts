@@ -253,7 +253,10 @@ function take(studio: Studio, posed: Posed, look: Look, frame: Frame): Taken {
   thing.applyPose(pose)
   const box = boxFor(posed, look, view.frame, frame)
   aim(view, box, frame)
-  studio.light(box.getCenter(new Vector3()), (view.turn * Math.PI) / 180)
+  const middle = box.getCenter(new Vector3())
+  studio.light(middle, (view.turn * Math.PI) / 180)
+  // The lines go along with whoever goes far, a whole line at a time: they stay where they are on the floor.
+  grid.position.set(Math.round(middle.x * 2) / 2, grid.position.y, Math.round(middle.z * 2) / 2)
   const things = moves ? [thing.object, grid] : [thing.object]
   studio.scene.add(...things)
   try {
