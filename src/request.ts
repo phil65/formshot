@@ -5,6 +5,7 @@ import { FPS, framesOf, NO_END } from './clip.js'
 import type { Look } from './contract.js'
 import { clipWished, type Film, filmFirst, readFilm, shownBy } from './film.js'
 import { isMarkup, type Kind, kindNamed, KINDS } from './kinds.js'
+import { readOver } from './over.js'
 import { isRecord, isText, pathOf, readText } from './read.js'
 import { placeOf } from './root-of.js'
 import { SIDE } from './sheet.js'
@@ -96,6 +97,7 @@ const FIELDS: Record<keyof Request, 'any' | 'string' | 'boolean' | 'record'> = {
   },
   ...{
     background: 'string',
+    over: 'string',
     labels: 'boolean',
     across: 'boolean',
     wrap: 'any',
@@ -198,6 +200,9 @@ export function readRequest(asked: Request, cwd = process.cwd()): Job {
   }
   const views = viewsOf(request, film, kind)
   const clip = clipOf({ ...request, film }, kind)
+  if (clip && request.over !== undefined) {
+    throw new ShotError('A clip is not laid over a drawing: leave out over, or the clip. Single seconds are: --at 0.5.')
+  }
   const [width, height] = sizeOf(film, clip, kind)
   const free = film ? [] : (['width', 'height'] as const).filter((side) => request[side] === undefined)
   return {
@@ -218,6 +223,7 @@ export function readRequest(asked: Request, cwd = process.cwd()): Job {
     height: Math.round(numberIn(request.height, 'height', height, SIDE)),
     ...(free.length && { free }),
     ...(request.background !== undefined && { background: request.background }),
+    ...(request.over !== undefined && { over: readOver(request.over, cwd) }),
     ...(request.labels !== undefined && { labels: request.labels }),
     ...(request.across !== undefined && { across: request.across }),
     ...(request.wrap !== undefined && { wrap: Math.round(numberIn(request.wrap, 'wrap', 1, [1, 1000])) }),

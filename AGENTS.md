@@ -27,6 +27,7 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 - `src/studio.ts`: draws jobs: the queue, the time limit, the browsers, the scenes that are kept. Below it `browser.ts` (which
   one, with which flags), `bundle.ts` and `libs.ts` (the entry with the right formhouse, formfolk and three), `scene.ts` (one
   page with one thing in it), `page-files.ts` (all a page can load; `root-of.ts`: from which folder), `sheet.ts` (where each picture goes, labels).
+- `src/over.ts`: the drawing a picture is laid over, as it is read; `pages/over.ts` compares the two in the page.
 - `src/clip.ts`: which frames and stills a clip has, and its bounds. `src/video.ts`: the files of an answer.
   `src/temporary.ts`: the names of clips that nobody named.
 - `src/film.ts`: a film file as far as it is not the house's matter: what it shows, its size. `src/read.ts`: texts and files.

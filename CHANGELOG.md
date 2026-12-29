@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `--over sheet.png` (`over` in a request and in the MCP tool) lays each picture over a drawing: both figures are found before
+  their backgrounds and brought to one scale and place; what only the drawing has is cyan, what only the picture has red, and
+  the answer says how far the figures agree. A part of a sheet: `sheet.png@left,top,right,bottom`. An earlier picture of the
+  same thing is a drawing, too: what a change did.
 - `formshot arch.svg --at 0,1.5 -o arch.png` and `-o arch.mp4`: SVG is a kind, still or moving (SMIL, CSS animations), in its own size,
   each second set and not filmed. So is the page that formmotion makes of a clip (`x.html`), with its own size, length and
   frames a second. No script in them runs and nothing is loaded but files of their folder. With `--lib` naming a formmotion that is

@@ -1,4 +1,5 @@
 import type { Look } from './contract.js'
+import type { Over } from './over.js'
 
 /** `mp4` is H.264, `webm` VP9. */
 export type VideoFormat = 'mp4' | 'webm'
@@ -41,6 +42,11 @@ export interface Request {
   width?: number
   height?: number
   background?: string
+  /**
+   * A drawing (PNG, JPEG, WebP, GIF) that each picture is laid over, or a part of it: `sheet.png@left,top,right,bottom`. The
+   * figures are brought to one scale; what only the drawing has is cyan, what only the picture has red.
+   */
+  over?: string
   /** What each picture shows, written under it. Default: when there is more than one. */
   labels?: boolean
   /** The rows side by side, the views below each other. Default: in a clip with several rows. */
@@ -79,6 +85,7 @@ export interface Job {
   /** The sides nobody asked for: what has a size of its own gets that. */
   free?: ('width' | 'height')[]
   background?: string
+  over?: Over
   labels?: boolean
   across?: boolean
   wrap?: number

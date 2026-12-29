@@ -207,6 +207,25 @@ A clip of a house is a film in formhouse's own words (`film()`, read by its `rea
   GIF or another moving SVG inside the SVG still goes by the clock; animations on `::before` / `::after` and those a class
   change starts later stay at their beginning; text is set with the machine's fonts unless one is embedded.
 
+## Over a drawing
+
+An agent that fits a figure to a drawing needs to see where the two differ, and a number that says whether a change helped.
+`over` (2026-12-29) is a field of the job and not of a kind: `src/over.ts` reads the file (the caller named it, so it is not
+bound to the input's folder; at most 20 MB, as base64 in the job), `pages/over.ts` compares in the page, where the pictures
+are, and `paint` in `pages/runtime.ts` puts the result in the cell instead of the picture.
+
+- The method is that of `compare.py` in [anime-pilot](https://github.com/andrewtdiz/anime-pilot) (MIT), written anew: a pixel
+  belongs to the figure when it is more than 22 of 255 from the left edge of its row; what can't be reached from outside is
+  filled in. The drawing gets the height of the picture's figure, feet on feet and middle on middle, and is then slid, at a
+  height of 200 pixels, by up to a 15th of the height sideways and a 60th up and down to where the greys differ least.
+- Red is the drawing's grey, green and blue the picture's: so what only the drawing has is cyan, what only the picture has red.
+- The shares are of all pixels that either figure has.
+- **What is weak**: the height decides the scale, so a hat or a shadow on the floor (people stand on one) moves it; a figure
+  that fills more than nine tenths of its picture counts as none; the same drawing for every picture of a sheet, so a
+  turnaround needs a call for each view. People are drawn with perspective, a sheet without.
+- **Later, when somebody needs it**: two marks in each (crown and chin) instead of the height, for faces; a drawing for each
+  view; a house over a photographed floor plan, which first has to be made straight (housewizard would be its user).
+
 ## The picture for a model
 
 A sheet of a house can be 7 MB as PNG, which clients refuse, and models make pictures smaller anyway. So `take_picture`

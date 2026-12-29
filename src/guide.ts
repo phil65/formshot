@@ -59,6 +59,9 @@ people (formfolk), an SVG or a clip of formmotion (x.html), or a file of code; a
                       What knows its end (a film, an SVG) needs no --clip: -o x.mp4 is all of it
   --at 0,0.5,1        a picture of each of these seconds, of what moves
   --background COLOR  behind people, or an SVG that is clear in places
+  --over DRAWING      lays each picture over a drawing (PNG, JPEG, WebP, GIF; a part of a sheet: sheet.png@left,top,right,bottom):
+                      both figures at one scale, what only the drawing has cyan, what only the picture has red, grey where they
+                      agree, and how far they agree as a number. Both need a plain background; look from where the drawing does
   --labels, --no-labels   what each picture shows, written under it (default: with more than one)
   --across            rows side by side, their views below each other; --wrap N: so many side by side.
                       A clip of several people does that by itself

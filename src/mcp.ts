@@ -104,6 +104,11 @@ ${FILM_GUIDE}`,
       width: number('Of one picture, in pixels. An SVG has its own size, and with one side the other follows.'),
       height: number('Of one picture, in pixels.'),
       background: { ...words, description: 'A CSS colour behind people, or an SVG that is clear in places.' },
+      over: {
+        ...words,
+        description:
+          'The path of a drawing (PNG, JPEG, WebP, GIF) that each picture is laid over, or a part of it: sheet.png@left,top,right,bottom. Both figures are brought to one scale; what only the drawing has is cyan, what only the picture has red, and the text says how far they agree. Both need a plain background.',
+      },
       labels: {
         type: 'boolean',
         description: 'What each picture shows, written under it. Default: with more than one.',

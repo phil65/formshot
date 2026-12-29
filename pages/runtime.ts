@@ -4,6 +4,7 @@ import type { Build, Built, Frame, Look } from '../src/contract.js'
 import type { Failure, Film, PageApi, Sheet, Summary } from '../src/scene.js'
 import type { Plan } from '../src/sheet.js'
 import { breathe } from './breathe.js'
+import { drawingOf, laidOver } from './over.js'
 
 type Entry = { build?: Build }
 
@@ -93,14 +94,21 @@ function write(pen: Pen, text: string, { x, y, width, line }: { x: number; y: nu
 /** `looks`: for each cell its own. */
 async function paint(pen: Pen, built: Built, plan: Plan, looks: Look[], frame: (cell: number) => Partial<Frame>) {
   const { width, height } = plan.size
+  const drawing = plan.over && (await drawingOf(plan.over))
   const pictures: (Sheet['pictures'][number] & { dark: boolean })[] = []
   for (const [i, { label, x, y }] of plan.cells.entries()) {
     const began = performance.now()
     const given = { width, height, all: looks, ...(plan.background && { background: plan.background }), ...frame(i) }
     const { picture, says = [], missing = [], dark = false } = await built.look(looks[i]!, given)
-    pen.drawImage(picture, x, y, width, height)
+    const over = drawing && laidOver(picture, drawing, plan.over!.name, plan.size, plan.background)
+    pen.drawImage(over?.picture ?? picture, x, y, width, height)
     if (plan.line) write(pen, label, { x, y: y + height, width, line: plan.line })
-    pictures.push({ seconds: (performance.now() - began) / 1000, says, missing, dark })
+    pictures.push({
+      seconds: (performance.now() - began) / 1000,
+      says: over ? [...says, over.says] : says,
+      missing,
+      dark,
+    })
   }
   return pictures
 }

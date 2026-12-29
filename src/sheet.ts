@@ -1,5 +1,6 @@
 /** The contact sheet: which pictures there are, where each is, and what is written under it. */
 import type { Look } from './contract.js'
+import type { Over } from './over.js'
 import { ShotError } from './shot-error.js'
 
 export interface Cell {
@@ -18,6 +19,8 @@ export interface Plan {
   /** Height of the line under each picture; 0: none. */
   line: number
   background?: string
+  /** A drawing that each picture is laid over. */
+  over?: Over
   cells: Cell[]
 }
 

@@ -141,6 +141,7 @@ export class Studio {
       job = { ...asked, ...fitted(asked, summary.size) }
       if (job.clip) refuseStill(job, scene)
       else if (!summary.looks) refuseViews(job)
+      if (job.over && !summary.looks) refuseOver(job)
       const rows = rowsOf(summary.rows, job.rows)
       const lasting = job.clip ? await scene.lasts(looksOf({ views: job.views, rows }), signal, late) : []
       const end = endOf(lasting)
@@ -153,7 +154,7 @@ export class Studio {
           lasting.flatMap((one) => one.moments ?? []),
         )
       if (clip) time.allow(timeFor(clip.frames, { heavy: lasting.length > 0 && !browser.card }))
-      const plan = clip?.sheet ?? planSheet({ ...job, rows })
+      const plan = clip?.sheet ?? { ...planSheet({ ...job, rows }), ...(job.over && { over: job.over }) }
       const started = performance.now()
       const film = clip && (await scene.film(clip, signal, late))
       const { png, pictures } = film ?? (await scene.take(plan, signal, late))
@@ -277,6 +278,13 @@ function refuseViews({ name, views, rows }: Job): void {
   if (views.length === 1 && rows.length === 1 && !Object.keys(views[0]!).length) return
   throw new ShotError(
     `${name} has one picture and no views: it only sets \`window.ready = true\`. For several views it has to \`export const build\` (docs/design.md, "The page contract").`,
+  )
+}
+
+/** A photograph of the page is taken outside of it. */
+function refuseOver({ name }: Job): void {
+  throw new ShotError(
+    `${name} is photographed as it is, so it can't be laid over a drawing: for that it has to \`export const build\` (docs/design.md, "The page contract").`,
   )
 }
 

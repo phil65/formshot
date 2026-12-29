@@ -65,6 +65,27 @@ installing it, files beside it load by their name, the network is off. With `exp
 its own, and is a kind like the others: `formshot thing.yaml --kind my-kind.ts --view a,b`
 ([docs/design.md](docs/design.md), "The page contract").
 
+## Over a drawing
+
+`--over DRAWING` lays each picture over a drawing: a character sheet, a sketch, or an earlier picture of the same thing.
+
+```bash
+formshot '{body: {build: woman}}' --view front --size 400x640 -o woman.png
+formshot '{body: {build: man}}' --view front --size 300x480 --over woman.png -o man-over.png
+# over woman.png, at 0.75 of its size: the figures agree in 85.6 %, 7.7 % is only in the drawing (cyan), 6.6 % only in the picture (red)
+formshot anna.person.yaml --view side --over sheet.png@400,0,800,900     # the second figure of a sheet
+```
+
+Both figures are found before their backgrounds, the drawing is brought to the picture's height and slid to where the two
+match best. The answer is grey where they agree; lines that only the drawing has are cyan, those that only the picture has
+red. Change the number that is wrong and look again.
+
+- The drawing is a PNG, JPEG, WebP or GIF; `@left,top,right,bottom` takes one figure out of a sheet, in its pixels.
+- Both need a plain background (a soft gradient from top to bottom is one). Without a figure in either, the whole drawing lies
+  over the whole picture, and the answer says so.
+- Look from where the drawing does (`--view front`, `side`). Heights are made equal, so it shows proportions, not size.
+- Not for clips; single seconds are pictures: `--at 0.5`.
+
 ## Clips
 
 What moves can be a video: `--clip 0..3` are its seconds, `--fps` its frames a second (24). It prints two paths:
