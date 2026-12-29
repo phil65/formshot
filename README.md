@@ -57,7 +57,7 @@ Files a house names (pictures, props) are read from its folder and nowhere else.
 `face-back`, `face-above`, `bust`, `hand`, `feet`. Whole bodies on one sheet are drawn at one scale.
 
 Rows, each value one: `--pose` (a, stand, arms-up, squat, sit, stride, twist), `--mood` (calm, smile, laugh, angry, sad,
-surprised, asleep, disgusted), `--shading` (smooth, flat), `--shape jaw_drop=0.6`. What they do, as stills:
+surprised, asleep, disgusted), `--shading` (smooth, flat, toon: flat paint and an ink line), `--shape jaw_drop=0.6`. What they do, as stills:
 `--order 'go: {to: [0, 0, 3]}' --at 0,0.5,1`.
 
 **Page**: a `.ts` or `.js` file that draws into the page and then sets `window.ready = true`. `three` can be imported without

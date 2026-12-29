@@ -7,7 +7,7 @@ Views of a person: front (default), side, back, three-quarter, above, face, face
 face-above, bust, hand, feet.`
 
 export const ROWS_GUIDE = `Rows for people: pose (a, stand, arms-up, squat, sit, stride, twist), mood (calm, smile, laugh, angry, sad, surprised, asleep,
-disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat), or orders with at: what they do from second 0 on, and the
+disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat, toon), or orders with at: what they do from second 0 on, and the
 second to show ({orders: [{go: {to: [0, 0, 3]}}], at: 1.5}).`
 
 export const FILM_GUIDE = `A film of a house: a file ({version: 1, show: villa.house.json, size: [1280, 720], in: 1, out: 1, shots: [{keys: […]}], things:

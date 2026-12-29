@@ -54,10 +54,11 @@ const FIELDS = ['who', 'view', 'pose', 'mood', 'shapes', 'shading', 'orders', 'a
 
 interface One {
   figure: Figure
-  /** Smooth, and flat when it was asked for. */
+  /** Smooth, and flat or as a toon when it was asked for. */
   objects: Partial<Record<Shading, FigureObject>>
 }
-type Shading = 'smooth' | 'flat'
+const SHADINGS = ['smooth', 'flat', 'toon'] as const
+type Shading = (typeof SHADINGS)[number]
 
 /** What one picture shows, before a camera looks at it. */
 interface Standing {
@@ -165,8 +166,8 @@ function standing(cast: One[], look: Look): Standing {
   const one = cast[Number(who)]
   if (!one) throw new Error(`There is no person ${String(who)}: who counts from 0 to ${cast.length - 1}.`)
   const { figure } = one
-  if (shading !== 'smooth' && shading !== 'flat')
-    throw new Error(`shading is smooth or flat, not "${String(shading)}".`)
+  const isShading = (word: unknown): word is Shading => SHADINGS.includes(word as Shading)
+  if (!isShading(shading)) throw new Error(`shading is ${SHADINGS.join(', ')}, not "${String(shading)}".`)
   if (orders !== undefined && name !== undefined)
     throw new Error('Whoever has orders is not in a pose: leave out pose or orders.')
   if (at !== undefined && orders === undefined)
@@ -221,7 +222,10 @@ function boxOf(figure: Figure, pose: Pose, frame: FrameName): Box3 {
 const materials = new Map<string, MeshStandardMaterial>()
 
 /** One for each kind of surface, kept for all people: a new one would be compiled again. */
-function materialOf({ material: { roughness, doubleSided = false } }: Part, shading: Shading): MeshStandardMaterial {
+function materialOf(
+  { material: { roughness, doubleSided = false } }: Part,
+  shading: Exclude<Shading, 'toon'>,
+): MeshStandardMaterial {
   const key = `${roughness}:${doubleSided}:${shading}`
   let material = materials.get(key)
   if (!material) {
@@ -241,7 +245,11 @@ function take(studio: Studio, posed: Posed, look: Look, frame: Frame): Taken {
   assertAlive(studio.renderer.getContext())
   const view = viewOf(look)
   const { one, pose, shading, says, moves } = posed.standings.get(look)!
-  const thing = (one.objects[shading] ??= figureObject(one.figure, { material: (part) => materialOf(part, shading) }))
+  // A toon has formfolk's own paint and ink line.
+  const thing = (one.objects[shading] ??= figureObject(
+    one.figure,
+    shading === 'toon' ? { shading } : { material: (part) => materialOf(part, shading) },
+  ))
   thing.applyPose(pose)
   const box = boxFor(posed, look, view.frame, frame)
   aim(view, box, frame)
