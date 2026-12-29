@@ -203,6 +203,9 @@ A clip of a house is a film in formhouse's own words (`film()`, read by its `rea
 - **formmotion's sources** are a kind of their own (`pages/formmotion.ts`): bundled with the formmotion of the folder that `--lib` names,
   as formhouse is, so its code runs in the page and not beside formshot. It makes the SVG or the page, and the rest is as above.
   formshot doesn't have it as a dependency, because it isn't on npm.
+- **What is weak** (2026-12-29): a frame takes about 50 ms on the card and 200 ms in software, so long clips take minutes. A
+  GIF or another moving SVG inside the SVG still goes by the clock; animations on `::before` / `::after` and those a class
+  change starts later stay at their beginning; text is set with the machine's fonts unless one is embedded.
 
 ## The picture for a model
 
@@ -218,5 +221,8 @@ text says what was sent. The command and `save` write the whole PNG.
   the page that fits it. formhouse could then hand over its canvas instead of a JPEG.
 - **resvg for formmotion's clips**: frames that are SVG need no browser. Not now (owner, 2026-12-29): one renderer, no new dependency.
 - Villages (`formhouse/scenery`) as a kind.
+- **On npm**: the first publish needs the owner's login. Once formmotion is there too, its sources can be drawn without `--lib`.
+- **formhouse #71 to #73** (snow at a given second, the stills and the dark limit of a film exported, `readFilm` naming all
+  mistakes): when they are built, what `pages/house-film.ts` does in their place can go.
 - **Not taken: a renderer in Rust (wgpu) over GLB.** It would be a second renderer whose look differs from what people see in
   three.js, for milliseconds that don't matter beside the time a model thinks.
