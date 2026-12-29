@@ -82,6 +82,25 @@ test('a part of a sheet is a drawing, and one without a figure lies there whole'
   await expect(over(CIRCLE, `${sheet}@80,0,200,120`)).rejects.toThrow(
     'sheet.png has 160 x 120 pixels: the part @80,0,200,120 goes beyond it',
   )
+  // A drawing wider than the picture: its figure is the one found in all of it, also where the frame cuts it off.
+  const wide = await drawing(
+    'wide.png',
+    svg('<rect x="50" y="20" width="200" height="80"/>', 'width="300" height="120"'),
+  )
+  const narrow = await over(svg('<rect x="60" y="20" width="40" height="80"/>'), wide)
+  expect(narrow.shares[0]).toBeGreaterThan(22)
+  expect(narrow.shares[0]).toBeLessThan(28)
+  expect(narrow.shares[2]).toBeLessThan(1)
+  // A background that gets darker downwards is a plain one, also beside where the drawing lies.
+  const shaded = await drawing(
+    'shaded.png',
+    svg(
+      '<linearGradient id="g" x2="0" y2="1"><stop stop-color="#f5f5f5"/><stop offset="1" stop-color="#c0c0c0"/></linearGradient><rect width="120" height="120" fill="url(#g)"/><circle cx="60" cy="60" r="30"/>',
+      'width="120" height="120"',
+    ),
+  )
+  const beside = await over(svg('<circle cx="150" cy="60" r="30"/>', 'width="300" height="120"'), shaded)
+  expect(beside.shares[0]).toBeGreaterThan(95)
   const full = await drawing('full.png', svg('<rect width="160" height="120" fill="tomato"/>'))
   expect((await over(CIRCLE, full)).says).toStartWith(
     'over full.png: there is no figure before a plain background in full.png, so the whole drawing lies over',

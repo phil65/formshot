@@ -72,7 +72,7 @@ its own, and is a kind like the others: `formshot thing.yaml --kind my-kind.ts -
 ```bash
 formshot '{body: {build: woman}}' --view front --size 400x640 -o woman.png
 formshot '{body: {build: man}}' --view front --size 300x480 --over woman.png -o man-over.png
-# over woman.png, at 0.75 of its size: the figures agree in 85.6 %, 7.7 % is only in the drawing (cyan), 6.6 % only in the picture (red)
+# over woman.png, at 0.75 of its size: the figures agree in 86.0 %, 7.3 % is only in the drawing (cyan), 6.8 % only in the picture (red)
 formshot anna.person.yaml --view side --over sheet.png@400,0,800,900     # the second figure of a sheet
 ```
 

@@ -20,36 +20,48 @@ type Size = { width: number; height: number }
 type Box = { left: number; top: number; right: number; bottom: number }
 type Canvas = HTMLCanvasElement
 
+/** Paper with a colour on it: one that is clear in places leaves the paper. */
 function canvasOf({ width, height }: Size, fill: string): CanvasRenderingContext2D {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
   const pen = canvas.getContext('2d', { willReadFrequently: true })!
   pen.imageSmoothingQuality = 'high'
-  pen.fillStyle = fill
-  pen.fillRect(0, 0, width, height)
+  for (const colour of [PAPER, fill]) {
+    pen.fillStyle = colour
+    pen.fillRect(0, 0, width, height)
+  }
   return pen
 }
 
+/** A drawing as it is compared: `shrunk` is how much smaller than the file it is read. */
+export interface Drawing {
+  canvas: Canvas
+  shrunk: number
+}
+
 /** The drawing, or the part of it that was asked for, on white. */
-export async function drawingOf({ name, type, data, cut }: Over): Promise<Canvas> {
+export async function drawingOf({ name, type, data, cut }: Over): Promise<Drawing> {
   const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))
   const image = await createImageBitmap(new Blob([bytes], { type })).catch(() => {
     throw new Error(`${name} can't be read as a picture: is the file whole?`)
   })
-  const [left, top, right, bottom] = cut ?? [0, 0, image.width, image.height]
-  if (right > image.width || bottom > image.height) {
-    throw new Error(
-      `${name} has ${image.width} x ${image.height} pixels: the part @${cut!.join(',')} goes beyond it (left,top,right,bottom).`,
-    )
+  try {
+    const [left, top, right, bottom] = cut ?? [0, 0, image.width, image.height]
+    if (right > image.width || bottom > image.height) {
+      throw new Error(
+        `${name} has ${image.width} x ${image.height} pixels: the part @${cut!.join(',')} goes beyond it (left,top,right,bottom).`,
+      )
+    }
+    const [wide, tall] = [right - left, bottom - top]
+    const shrunk = Math.min(1, LONGEST / Math.max(wide, tall))
+    const size = { width: Math.max(1, Math.round(wide * shrunk)), height: Math.max(1, Math.round(tall * shrunk)) }
+    const pen = canvasOf(size, PAPER)
+    pen.drawImage(image, left, top, wide, tall, 0, 0, size.width, size.height)
+    return { canvas: pen.canvas, shrunk }
+  } finally {
+    image.close()
   }
-  const [wide, tall] = [right - left, bottom - top]
-  const scale = Math.min(1, LONGEST / Math.max(wide, tall))
-  const size = { width: Math.max(1, Math.round(wide * scale)), height: Math.max(1, Math.round(tall * scale)) }
-  const pen = canvasOf(size, PAPER)
-  pen.drawImage(image, left, top, wide, tall, 0, 0, size.width, size.height)
-  image.close()
-  return pen.canvas
 }
 
 interface Read extends Size {
@@ -127,12 +139,31 @@ function filled(mask: Uint8Array, width: number, height: number): Uint8Array {
 const hasFigure = ({ box, count, width, height }: Read): boolean =>
   box !== undefined && box.bottom - box.top > 1 && count < FULL * width * height
 
-/** The drawing in the picture's frame: `scale` times its size, its upper left corner at `x`, `y`. */
-function laid(drawing: Canvas, size: Size, { scale, x, y }: { scale: number; x: number; y: number }): Read {
+type Place = { scale: number; x: number; y: number }
+type Laid = Size & Pick<Read, 'grey' | 'figure'>
+
+/**
+ * The drawing in the picture's frame: `scale` times its size, its upper left corner at `x`, `y`. Its figure is the one that
+ * was found in all of it: what the frame cuts off would open an outline, and what is beside it has no edge to be read from.
+ */
+function laid(drawing: Canvas, theirs: Read, size: Size, { scale, x, y }: Place): Laid {
   const [r, g, b] = drawing.getContext('2d')!.getImageData(0, 0, 1, 1).data
   const pen = canvasOf(size, `rgb(${r}, ${g}, ${b})`)
   pen.drawImage(drawing, x, y, drawing.width * scale, drawing.height * scale)
-  return read(pen)
+  const { data } = pen.getImageData(0, 0, size.width, size.height)
+  const grey = new Uint8Array(size.width * size.height)
+  const figure = new Uint8Array(size.width * size.height)
+  for (let row = 0; row < size.height; row++) {
+    const from = Math.floor((row + 0.5 - y) / scale)
+    for (let column = 0; column < size.width; column++) {
+      const at = row * size.width + column
+      grey[at] = Math.round(0.299 * data[at * 4]! + 0.587 * data[at * 4 + 1]! + 0.114 * data[at * 4 + 2]!)
+      const of = Math.floor((column + 0.5 - x) / scale)
+      if (from >= 0 && from < theirs.height && of >= 0 && of < theirs.width)
+        figure[at] = theirs.figure[from * theirs.width + of]!
+    }
+  }
+  return { ...size, grey, figure }
 }
 
 /** How far two pictures of grey are apart when the second is moved by `dx`, `dy`; what comes in from outside is paper. */
@@ -160,7 +191,7 @@ function smaller(grey: Uint8Array, { width, height }: Size, step: number): { gre
 }
 
 /** Where the drawing matches best, in pixels beside where the boxes put it: what lies inside decides, a wide coat doesn't. */
-function slide(ours: Read, theirs: Read): [dx: number, dy: number] {
+function slide(ours: Read, theirs: Laid): [dx: number, dy: number] {
   const step = Math.max(1, Math.round(ours.height / COARSE))
   const [a, b] = [smaller(ours.grey, ours, step), smaller(theirs.grey, theirs, step)]
   const paper = b.grey[0]!
@@ -182,7 +213,7 @@ const percent = (share: number) => `${(100 * share).toFixed(1)} %`
 /** The picture over the drawing, and what there is to say about how they agree. */
 export function laidOver(
   picture: CanvasImageSource,
-  drawing: Canvas,
+  { canvas: drawing, shrunk }: Drawing,
   name: string,
   size: Size,
   background = PAPER,
@@ -192,15 +223,15 @@ export function laidOver(
   const ours = read(pen)
   const theirs = read(drawing.getContext('2d', { willReadFrequently: true })!)
   const found = hasFigure(ours) && hasFigure(theirs)
-  let over: Read
+  let over: Laid
   let says: string
   if (found) {
     const [a, b] = [ours.box!, theirs.box!]
     const scale = (a.bottom - a.top) / (b.bottom - b.top)
     // Feet on feet, middle on middle.
     const place = { scale, x: (a.left + a.right - (b.left + b.right) * scale) / 2, y: a.bottom - b.bottom * scale }
-    const [dx, dy] = slide(ours, laid(drawing, size, place))
-    over = laid(drawing, size, { scale, x: place.x + dx, y: place.y + dy })
+    const [dx, dy] = slide(ours, laid(drawing, theirs, size, place))
+    over = laid(drawing, theirs, size, { scale, x: place.x + dx, y: place.y + dy })
     let [both, either, drawn] = [0, 0, 0]
     for (let i = 0; i < ours.figure.length; i++) {
       both += ours.figure[i]! & over.figure[i]!
@@ -208,11 +239,11 @@ export function laidOver(
       drawn += over.figure[i]!
     }
     const all = Math.max(1, either)
-    says = `over ${name}, at ${scale.toFixed(2)} of its size: the figures agree in ${percent(both / all)}, ${percent((drawn - both) / all)} is only in the drawing (cyan), ${percent((ours.count - both) / all)} only in the picture (red)`
+    says = `over ${name}, at ${(scale * shrunk).toFixed(2)} of its size: the figures agree in ${percent(both / all)}, ${percent((drawn - both) / all)} is only in the drawing (cyan), ${percent((ours.count - both) / all)} only in the picture (red)`
   } else {
     const scale = Math.min(size.width / drawing.width, size.height / drawing.height)
     const place = { scale, x: (size.width - drawing.width * scale) / 2, y: (size.height - drawing.height * scale) / 2 }
-    over = laid(drawing, size, place)
+    over = laid(drawing, theirs, size, place)
     const where = hasFigure(ours) ? name : 'the picture'
     says = `over ${name}: there is no figure before a plain background in ${where}, so the whole drawing lies over the whole picture and nothing was brought to one scale; what only the drawing has is cyan, what only the picture has red`
   }

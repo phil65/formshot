@@ -27,25 +27,28 @@ const TYPES: [type: string, is: (bytes: Uint8Array) => boolean][] = [
   ['image/webp', (bytes) => starts(bytes, 'RIFF') && starts(bytes, 'WEBP', 8)],
 ]
 
-const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false
-
 /** `sheet.png`, or a part of it: `sheet.png@0,0,400,900`. */
 export function readOver(word: string, cwd: string): Over {
   const part = /^(.+)@(\d+),(\d+),(\d+),(\d+)$/.exec(word)
   // A file may have such a name itself.
-  const whole = !part || isFile(resolve(cwd, word))
+  const fileAt = (name: string) => {
+    const stat = statSync(resolve(cwd, name), { throwIfNoEntry: false })
+    return stat?.isFile() ? stat : undefined
+  }
+  const whole = !part || fileAt(word) !== undefined
   const path = resolve(cwd, whole ? word : part[1]!)
-  if (!isFile(path)) {
+  const file = fileAt(path)
+  if (!file) {
     throw new ShotError(
       `There is no file ${path} to lay the picture over: over is the path of a drawing (PNG, JPEG, WebP, GIF), or a part of it, sheet.png@left,top,right,bottom.`,
     )
   }
-  const bytes = readFileSync(path)
-  if (bytes.length > MOST * 1024 * 1024) {
+  if (file.size > MOST * 1024 * 1024) {
     throw new ShotError(
-      `${path} has ${Math.round(bytes.length / 1024 / 1024)} MB: a drawing to lay a picture over has at most ${MOST}.`,
+      `${path} has ${(file.size / 1024 / 1024).toFixed(1)} MB: a drawing to lay a picture over has at most ${MOST}.`,
     )
   }
+  const bytes = readFileSync(path)
   const type = TYPES.find(([, is]) => is(bytes))?.[0]
   if (!type) throw new ShotError(`${path} is no PNG, JPEG, WebP or GIF: a picture can only be laid over one of these.`)
   const over = { name: basename(path), type, data: bytes.toString('base64') }
