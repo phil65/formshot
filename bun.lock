@@ -6,7 +6,7 @@
       "name": "formshot",
       "dependencies": {
         "formfolk": "^0.12.0",
-        "formhouse": "^0.25.1",
+        "formhouse": "^0.25.2",
         "mediabunny": "^1.66.8",
         "playwright-core": "^1.66.1",
         "three": "^0.188.0",
@@ -45,7 +45,7 @@
 
     "formfolk": ["formfolk@0.12.0", "", { "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-d06iZYOFEWZzEL/uX47lj0dw8IZ0Bra/3KsXsYE0wNn1lZvkUkpFyia2Az3kZeyRCVVr/hOG+bRXKg6l4zHPUg=="],
 
-    "formhouse": ["formhouse@0.25.1", "", { "dependencies": { "psychoscript": "^0.21.0" }, "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-3EI2KZ5pWy4Zf3qz7gBLsPKDgyAyeOf1GbjUviT2FchNarMC6c0G3E2EN04UZn4WiMl47272mjLqjBf+6hQ47A=="],
+    "formhouse": ["formhouse@0.25.2", "", { "dependencies": { "psychoscript": "^0.22.0" }, "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-yQdyzYGm5km2ggqnrVmeyvkGI2QoZdShszkp6RIk53Z8PnuatakxwqueWNta+nLu3G1648awvfSeL+2RSmGQ0Q=="],
 
     "mediabunny": ["mediabunny@1.66.8", "", { "dependencies": { "@types/dom-mediacapture-transform": "^0.1.11", "@types/dom-webcodecs": "0.1.13" } }, "sha512-/1FZuI/nWLOxvDSNTyTh5dYaVenQvAzfBm3c+jkVCiaPeuR1rSoEKS5plM8l8cJxp2TLD3BhNNtYVp4lHkh4Og=="],
 
@@ -53,7 +53,7 @@
 
     "playwright-core": ["playwright-core@1.66.1", "", { "bin": { "playwright-core": "cli.js" } }, "sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg=="],
 
-    "psychoscript": ["psychoscript@0.21.0", "", { "dependencies": { "acorn": "8.16.0" }, "peerDependencies": { "effect": "^4.1.0" }, "optionalPeers": ["effect"] }, "sha512-ATIdvGsxNpmK30Jpf/8w+1r8sqcalNGfF4FnlvvqTehKEUvCAt7e8QB1deOqCC2XL+y3OX33ojUfTzYRKTM5DQ=="],
+    "psychoscript": ["psychoscript@0.22.0", "", { "dependencies": { "acorn": "8.16.0" }, "peerDependencies": { "effect": "^4.1.0" }, "optionalPeers": ["effect"] }, "sha512-/xAt3TPdkwrKZ7LtDYewJLDrqdz2GsGLICc0z/wFL16uFQ1LpsEVJqCDVk0/UVGDzJXzWucsCCfyfzpGXbY0fw=="],
 
     "three": ["three@0.188.0", "", {}, "sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg=="],
 
