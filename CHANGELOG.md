@@ -5,7 +5,7 @@
 - `formshot old.scenery.yaml` draws a place that formhouse grows, a village or a city: `--view map` is its plan, north up, with ways,
   plots, fronts and heights, without building anything; `above`, a side, `square` and the ids of ways, plots and things look at it in 3D,
   with `time: evening` or `night` as well. `layout` has streets and plots alone, without growing a house, and with `before` what they were
-  before a change (both need formhouse 0.29). Rows are other versions, `--row '{seed: 2}'`: ten villages as maps take 2 to 3 seconds. The facts have what
+  before a change (both need formhouse 0.29); `mill-lane:40` looks along a way from its 40th metre. Rows are other versions, `--row '{seed: 2}'`: ten villages as maps take 2 to 3 seconds. The facts have what
   formhouse says of the place, its warnings, and for each version houses, plots, seconds and triangles.
 - The facts as text name the graphics card and the browser only when there was no card.
 - `--lib` (`lib`) with a checkout takes its sources, `src/x.ts` for `dist/x.js`: it needs no build any more, and no picture shows

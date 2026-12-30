@@ -1,6 +1,6 @@
 /** Where one looks at a place from. Points are the plan's: x east, y north, z up, in metres. */
 import { closest } from 'formhouse'
-import { type Grown, type GrownHouse, heightAt } from 'formhouse/scenery'
+import { type Grown, type GrownHouse, heightAt, type Way } from 'formhouse/scenery'
 import type { Look } from '../src/contract.js'
 
 export type P2 = readonly [number, number]
@@ -23,6 +23,8 @@ export interface Wanted {
   focus?: string | P2 | undefined
   eyes?: string | P2 | undefined
   high?: number | undefined
+  /** On a way: so far from its beginning. */
+  metres?: number | undefined
   wide?: number | undefined
   ids: boolean
   time: Time
@@ -42,7 +44,7 @@ const SIDES: Record<string, P2> = {
   north: [0, 1],
 }
 const TIMES = ['day', 'evening', 'night']
-const HOW = `A view of a scenery is "map", "layout", "above", a side to look from (${Object.keys(SIDES).join(', ')}), "square", the id of a way, a plot or a thing, one of these from a side ("way-1@south"), or an object {view, focus, from, wide, eyes, high, ids, time, before}.`
+const HOW = `A view of a scenery is "map", "layout", "above", a side to look from (${Object.keys(SIDES).join(', ')}), "square", the id of a way, a plot or a thing, one of these from a side ("way-1@south"), a way at so many metres ("way-1:40"), or an object {view, focus, from, wide, eyes, high, ids, time, before}.`
 
 /** The height of a person's eyes. */
 const EYE = 1.8
@@ -82,9 +84,10 @@ export function wantedOf(look: Look): Wanted {
     before: typeof look.before === 'string' ? look.before : undefined,
   }
   if (typeof view !== 'string') throw new Error(HOW)
-  const [what = '', from] = view.split('@').map((one) => one.trim())
+  const [spotted = '', from] = view.split('@').map((one) => one.trim())
+  const [, what = '', at] = /^(.*?)(?::(\d+(?:\.\d+)?))?$/.exec(spotted)!
   const name = what.toLowerCase()
-  const given = { ...wanted, from: side(from) ?? wanted.from }
+  const given = { ...wanted, from: side(from) ?? wanted.from, metres: at === undefined ? undefined : Number(at) }
   // So many metres of what, if nobody says it: of the middle.
   const near = { ...given, focus: given.focus ?? (given.wide === undefined ? undefined : ([0, 0] as P2)) }
   if (name === 'map' || name === 'layout') return { ...near, view: name }
@@ -126,7 +129,7 @@ export function placeIn(grown: Grown, { focus }: Wanted): P2 {
 const over = (grown: Grown, [x, y]: P2, up: number): P3 => [x, y, heightAt(grown, [x, y]) + up]
 
 export function lookoutOf(grown: Grown, wanted: Wanted, place: P2, aspect: number): Lookout {
-  const { view, focus, eyes, high, wide, from } = wanted
+  const { view, focus, eyes, high, wide, from, metres } = wanted
   if (view === 'above') {
     const spots = focus === undefined ? everything(grown) : around(place, (wide ?? 60) / 2)
     return fromAbove(grown, spots, aspect, from, focus !== undefined)
@@ -137,6 +140,7 @@ export function lookoutOf(grown: Grown, wanted: Wanted, place: P2, aspect: numbe
   }
   if (focus === 'square') return onSquare(grown, high)
   const way = typeof focus === 'string' ? wayOf(grown, focus) : undefined
+  if (way && (metres !== undefined || isStreet(way))) return walking(grown, way, metres, high)
   if (way) return along(grown, way.line, high)
   const house = grown.houses.find(({ id }) => id === focus)
   if (house) return before(grown, house, high)
@@ -207,6 +211,36 @@ function onSquare(grown: Grown, high = EYE): Lookout {
     to: over(grown, [x * 0.8 + y * 0.25, y * 0.8 - x * 0.25], 3.2),
     lens: 50,
   }
+}
+
+/** In a net of streets, not one that goes out of a village: with formhouse 0.29. */
+const isStreet = (way: Way) => 'is' in way
+
+/** On a way, looking along it towards the square: at so many metres, else where its houses end. */
+function walking(grown: Grown, { id, line }: Way, metres: number | undefined, high = EYE): Lookout {
+  const homes = grown.plots.filter((plot) => plot.way === id && grown.houses.some((house) => house.id === plot.id))
+  const spots: { at: P2; metres: number }[] = []
+  let sum = 0
+  for (const [i, b] of line.entries()) {
+    const a = line[i - 1] ?? b
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1])
+    for (let m = 0; m < long; m++) {
+      spots.push({ at: [a[0] + ((b[0] - a[0]) * m) / long, a[1] + ((b[1] - a[1]) * m) / long], metres: sum + m })
+    }
+    sum += long
+  }
+  spots.push({ at: line.at(-1)!, metres: sum })
+  if (metres !== undefined && metres > sum) throw new Error(`"${id}" is only ${Math.floor(sum)} m long.`)
+  const fromSquare = ({ at }: { at: P2 }) => Math.hypot(...at)
+  const lived = spots.filter(({ at }) => homes.some((home) => Math.hypot(home.at[0] - at[0], home.at[1] - at[1]) < 14))
+  const isInwards = fromSquare(spots.at(-1)!) < fromSquare(spots[0]!)
+  const own = lived.length ? lived : spots
+  const start = metres ?? (isInwards ? own[0]! : own.at(-1)!).metres
+  // At its last metres one looks back.
+  const ahead = isInwards ? 24 : -24
+  const goal = start + ahead / 2 > sum || start + ahead / 2 < 0 ? start - ahead : start + ahead
+  const spot = (wanted: number) => spots.findLast((one) => one.metres <= wanted)?.at ?? line[0]!
+  return { at: over(grown, spot(start), high), to: over(grown, spot(goal), 2.6), lens: 60 }
 }
 
 /** On a way behind its first houses, outwards; one that crosses a city from where its houses begin. */

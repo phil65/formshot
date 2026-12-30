@@ -13,6 +13,12 @@ export interface Before {
   ways: { line: P2[] }[]
   plots: Box[]
 }
+/** What a layout of formhouse 0.29 keeps free. */
+interface Reserved {
+  open: { is: string; outline: P2[] }[]
+  sites?: (Box & { is: string })[]
+}
+
 interface Drawn {
   width: number
   height: number
@@ -81,6 +87,9 @@ export function drawMap(
   for (const { line, wide } of lanes) map.line(line, wide, '#f4efe2')
   for (const block of grown.city?.blocks ?? []) map.box(block, block.is === 'park' ? '#b5d394' : '#e4e1da', '#a59f92')
   map.area(grown.square, '#e9dcc0', '#a59f92')
+  const { open = [], sites = [] } = (grown as { layout?: Reserved }).layout ?? {}
+  for (const { is, outline } of open.slice(1)) map.area(outline, is === 'green' ? '#b5d394' : '#e9dcc0', '#a59f92')
+  for (const site of sites) map.box(site, '#b99ac2', INK)
   for (const deck of [...(grown.water?.bridges ?? []), ...(grown.water?.jetties ?? [])]) map.box(deck, '#a9845b', INK)
   for (const plot of grown.plots) {
     const isUsed = used.has(plot.id)
@@ -104,6 +113,7 @@ export function drawMap(
   for (const { line } of before?.ways ?? []) map.line(line, 0.8, OLD)
   for (const plot of before?.plots ?? []) map.box(plot, undefined, OLD)
   names(map, grown, ids)
+  for (const { is, at: middle } of sites) map.text(is, middle, 11)
   bar(pen, scale, width, height)
   if (levels) written(pen, levels, 10, height - 15)
   return canvas

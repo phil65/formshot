@@ -89,10 +89,10 @@ formshot old.scenery.yaml --view map --row '{seed: 1}' --row '{seed: 2}' --row '
 
 - `map` is the plan, north up: ways, plots (dashed: free), houses with their ridges and a blue line at their front, water and lines of equal
   height. Nothing is built for it, so it is the cheap way to judge a layout. `{view: map, focus: square, wide: 80, ids: true}` is a part of it, with ids.
-- `layout` is the streets, their ends and the plots alone, which takes some milliseconds: for work on formhouse's algorithms. `{view: layout, before: before.json}`
+- `layout` is the streets, their ends, open places, sites of churches and the plots alone, which takes some milliseconds: for work on formhouse's algorithms. `{view: layout, before: before.json}`
   lays over it in magenta what `bun scripts/layouts.ts x.scenery.yaml --keep before.json` of formhouse has kept.
 - `above` shows all of it from its best side, `south-east` from there. `square`, `mill-lane`, `mill-lane-l3` look as somebody who stands
-  there, `mill-lane@south` from above. `{focus: [20, -35], wide: 60, from: west}` and `{eyes: [0, 0], focus: mill-lane, high: 12}` take points,
+  there, `mill-lane@south` from above, `mill-lane:40` looks along it from its 40th metre. `{focus: [20, -35], wide: 60, from: west}` and `{eyes: [0, 0], focus: mill-lane, high: 12}` take points,
   east and north in metres. `time: evening` or `night` lights the windows.
 - **A row is another version**: any field of the file. `null` takes one away; a `city` takes the place of the `village`.
 - The facts say what formhouse says of the place, and of each version how many houses and plots it has and what it cost.

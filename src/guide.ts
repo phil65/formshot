@@ -14,7 +14,7 @@ look (its values {wood: "#86512f"}, or a file), grey: true for the form alone, o
 export const SCENERY_GUIDE = `A scenery (x.scenery.yaml, a village or a city that formhouse grows from a few lines). Views: layout (streets, their ends and plots
 alone, north up: grows in a moment, for work on how places are laid out), map (the plan with houses, trees and heights; both have a blue line
 at each front), above (default, from its best side), a side (south-east), square, the id of a way, plot, thing or bridge: as if one stood
-there; with a side from above it: way-1@south. Or an object with focus (an id or [east, north] in metres) and wide (metres to be seen) for
+there; with a side from above it: way-1@south; a way at so many metres: way-1:40. Or an object with focus (an id or [east, north] in metres) and wide (metres to be seen) for
 layout, map and above, from (a side) for above, eyes and focus and high (metres above the ground) for a place to stand, ids: true for the
 flat ones, time: evening or night for the others: {view: layout, focus: square, wide: 80, ids: true}, {focus: [20, -35], from: west, wide: 60},
 {eyes: way-1, focus: square, high: 12}. before: before.json draws in magenta what bun scripts/layouts.ts --keep of formhouse wrote. Rows: any

@@ -21,7 +21,7 @@ import { lookoutOf, placeIn, VIEW_FIELDS, wantedOf } from './scenery-views.js'
 /** So many versions stay grown for the next look, or all of a larger sheet. */
 const KEPT = 24
 /** One of them says how a place is laid out: a row that brings another one has no use for the one of the file. */
-const LAYOUTS = ['village', 'city']
+const LAYOUTS = ['village', 'city', 'layout']
 
 type Data = Record<string, unknown>
 interface Version {
