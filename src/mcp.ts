@@ -114,7 +114,7 @@ ${FILM_GUIDE}`,
         description: 'What each picture shows, written under it. Default: with more than one.',
       },
       across: { type: 'boolean', description: 'The rows side by side, their views below each other.' },
-      wrap: number('With across: so many side by side.'),
+      wrap: number('So many side by side: the rows with across, or the views when there is one row.'),
       lib: {
         ...words,
         description: 'A folder whose formhouse, formfolk, three and formmotion are taken: a project, or a checkout.',

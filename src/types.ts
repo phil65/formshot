@@ -51,7 +51,7 @@ export interface Request {
   labels?: boolean
   /** The rows side by side, the views below each other. Default: in a clip with several rows. */
   across?: boolean
-  /** With `across`: so many side by side, the next ones below. */
+  /** So many side by side, the next ones below: the rows with `across`, the views when there is only one row. */
   wrap?: number
   /** A folder whose formhouse, formfolk and three are taken: a project, or a checkout of one of them. */
   lib?: string

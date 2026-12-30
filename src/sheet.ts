@@ -112,7 +112,10 @@ export function planSheet({ views, rows, width, height, background, labels, acro
   const line = (labels ?? many) ? LINE : 0
   const tall = height + line
   const named = views.map(viewLabel)
-  const grid = across ? besides(rows.length, views.length, wrap) : below(rows.length, views.length, width)
+  // A single row has nothing beside it: a wrap can only mean its views.
+  const alone = rows.length === 1 && wrap !== undefined
+  const grid =
+    across && !alone ? besides(rows.length, views.length, wrap) : below(rows.length, views.length, { width, wrap })
   const looks = looksOf({ views, rows })
   const cells = rows.flatMap(({ label: row }, r) =>
     views.map((_, v): Cell => {
@@ -141,9 +144,9 @@ interface Grid {
   at(row: number, view: number): [column: number, down: number]
 }
 
-/** A row for each, its views side by side; a single one goes on in the next line. */
-function below(rows: number, views: number, width: number): Grid {
-  const columns = rows > 1 ? views : Math.min(views, Math.max(1, Math.floor(WIDE / width)))
+/** A row for each, its views side by side; a single one goes on in the next line, after `wrap` of them. */
+function below(rows: number, views: number, { width, wrap }: Pick<SheetWishes, 'width' | 'wrap'>): Grid {
+  const columns = rows > 1 ? views : Math.min(views, Math.max(1, wrap ?? Math.floor(WIDE / width)))
   return {
     columns,
     rows: rows > 1 ? rows : Math.ceil(views / columns),

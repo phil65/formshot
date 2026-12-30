@@ -54,7 +54,7 @@ describe('a request', () => {
 
 describe('the sheet', () => {
   const plan = (views: string[], rows: object[], more = {}) =>
-    planSheet({ views: views.map((view) => ({ view })), rows: rowsOf([{}], rows as never), ...more, ...SIZE })
+    planSheet({ views: views.map((view) => ({ view })), rows: rowsOf([{}], rows as never), ...SIZE, ...more })
   const SIZE = { width: 1000, height: 500, across: false }
 
   test('one picture has no label under it', () => {
@@ -67,6 +67,31 @@ describe('the sheet', () => {
       ['a', 0, 0],
       ['b', 1000, 0],
       ['c', 0, 522],
+    ])
+  })
+  test('wrap: so many side by side, of the rows with across, of the views when there is one row', () => {
+    const places = (views: string[], rows: object[], more: object) =>
+      plan(views, rows, { ...more, labels: false }).cells.map(({ x, y }) => [x / 1000, y / 500])
+    const zigzag = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ]
+    const four = [1, 2, 3, 4].map((at) => ({ at }))
+    expect(places(['a', 'b', 'c', 'd'], [{}], { across: true, wrap: 2 })).toEqual(zigzag)
+    expect(places(['a', 'b', 'c', 'd'], [{}], { wrap: 2 })).toEqual(zigzag)
+    expect(places(['a'], four, { across: true, wrap: 2 })).toEqual(zigzag)
+    // Each row's views stay below each other, and so do those of a single one that says nothing of a wrap.
+    expect(places(['a', 'b'], four.slice(2), { across: true, wrap: 2 })).toEqual([
+      [0, 0],
+      [0, 1],
+      [1, 0],
+      [1, 1],
+    ])
+    expect(places(['a', 'b'], [{}], { across: true })).toEqual([
+      [0, 0],
+      [0, 1],
     ])
   })
   test('rows say what differs in them', () => {

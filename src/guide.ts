@@ -63,8 +63,8 @@ people (formfolk), an SVG or a clip of formmotion (x.html), or a file of code; a
                       both figures at one scale, what only the drawing has cyan, what only the picture has red, grey where they
                       agree, and how far they agree as a number. Both need a plain background; look from where the drawing does
   --labels, --no-labels   what each picture shows, written under it (default: with more than one)
-  --across            rows side by side, their views below each other; --wrap N: so many side by side.
-                      A clip of several people does that by itself
+  --across            rows side by side, their views below each other. A clip of several people does that by itself
+  --wrap N            so many side by side: the rows with --across, or the views when there is one row
   --row '{…}'         a row of the sheet: what is different in it; several times
   --timeout SECONDS   default 60, for a clip and one more for each frame, or ten for a film in software
   --json              the facts as JSON

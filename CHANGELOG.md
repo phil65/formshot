@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `--wrap N` counts the views when a sheet has one row, with and without `--across`: `--view a,b,c,d --wrap 2` is two by two. With
+  `--across` that was a strip one picture wide, without it nothing.
 - formfolk 0.12 comes with formshot: people `jog`, `run` and `sprint` (`--order 'go: {to: [0, 0, 20], gait: sprint}'`; `run` is
   faster than it was, the old one is `jog`), hands have a thumb and fingers that close, and `--shading toon` draws them with
   flat paint and an ink line. formhouse 0.28 comes with it, too: parts that repeat, wheels, cloth, and grass with blades around a camera near it.
