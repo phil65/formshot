@@ -11,6 +11,13 @@ export const PIECE_GUIDE = `A piece of furniture (chair.prop.ts, a program for f
 look (its values {wood: "#86512f"}, or a file), grey: true for the form alone, open: true for its doors and drawers
 (or 0.5, ["left door"], {"left door": 0.5}). The facts have its size, parts, what opens, options with their ranges, and errors and warnings with their lines.`
 
+export const SCENERY_GUIDE = `A scenery (x.scenery.yaml, a village or a city that formhouse grows from a few lines). Views: map (its plan, north up: ways, plots,
+houses with a red line at their front, heights; no 3D, so the cheapest look at a layout), above (default, from its best side), a side to look
+from (south-east), square, the id of a way, plot, thing or bridge: as if one stood there; with a side from above it: way-1@south. Or an
+object: {view: map, focus: square, wide: 80, ids: true}, {focus: [20, -35], from: west, wide: 60}, {eyes: way-1, focus: square,
+high: 12}, {time: evening} (or night). Points are [east, north] in metres. Rows: any field of the file, {seed: 3}, {style: timber,
+options: {...}}; null takes one away. For a sheet of seeds: rows [{seed: 1}, ...], across, wrap: 5, 400 x 400. The facts name the ids.`
+
 export const ROWS_GUIDE = `Rows for people: pose (a, stand, arms-up, squat, sit, stride, twist), mood (calm, smile, laugh, angry, sad, surprised, asleep,
 disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat, toon), or orders with at: what they do from second 0 on, and the
 second to show ({orders: [{go: {to: [0, 0, 3]}}], at: 1.5}).`
@@ -39,22 +46,24 @@ export const HELP = `formshot: pictures and videos of 3D things and of SVG, from
   formshot anna.person.yaml bruno.person.yaml --pose stand,sit
   formshot anna.person.yaml --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
   formshot chair.prop.ts --row '{options: {width: 0.6}}' --row '{options: {width: 1.4}}'     a piece of furniture
+  formshot old.scenery.yaml --view map,above,square          a village or a city; --row '{seed: 2}' --row '{seed: 3}': others
   formshot tour.film.yaml -o tour.mp4          a film of the house that it names
   formshot arch.svg --at 0,1.5 -o arch.png     an SVG, still or moving; -o arch.mp4: a video of it
   formshot scene.ts                 a page of your own: it draws, then sets window.ready = true
   formshot mcp                      a server with one tool, over stdio
   formshot daemon status|stop|run   the process that keeps the browser and the scenes
 
-Prints the path of the picture (or of the video and its stills) and what there is to say about it. What is drawn: a house or a piece of
-furniture (formhouse), one or several people (formfolk), an SVG or a clip of formmotion (x.html), or a file of code; as a file, or as the text itself in braces.
+Prints the path of the picture (or of the video and its stills) and what there is to say about it. What is drawn: a house, a piece of
+furniture or a scenery (formhouse), one or several people (formfolk), an SVG or a clip of formmotion (x.html), or a file of code; as a file, or as the text itself in braces.
 
   -o, --out FILE      default: the name of the input with .png, in this folder
   --view A,B          the columns of the sheet; words, or objects: '{focus: sofa, from: above}'
   --size 800x600      of one picture; an SVG has its own
-  --kind KIND         house, piece, person, svg, page, or the file of a page entry of your own
+  --kind KIND         house, piece, scenery, person, svg, page, or the file of a page entry of your own
   --film FILM         of a house: a file (tour.film.yaml), its keys '[{focus: house, from: south-west}, {orbit: 180, seconds: 8}]',
                       or the name of one it keeps; all of it, or --clip 4..8, or single seconds as pictures: --at 4.5,12
-  --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout; formmotion too
+  --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout; formmotion too.
+                      A checkout needs no build: its sources are taken as they are
   --root FOLDER       files are read from the input's own folder only; this allows a wider one (for ../logo.svg)
   --software          without the graphics card: slower, the same picture on every run
   --no-daemon         draw in this process, in a browser for this picture only
@@ -80,6 +89,8 @@ For people, each value a row (several with commas):
 ${VIEWS_GUIDE}
 
 ${PIECE_GUIDE}
+
+${SCENERY_GUIDE}
 
 ${SVG_GUIDE}
 

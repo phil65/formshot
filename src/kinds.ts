@@ -38,6 +38,13 @@ export const KINDS: readonly Kind[] = [
     holds: (data) => has(data, 'floors', 'roofs', 'housewizard'),
   },
   {
+    // Before the people: they have a seed and a style, too.
+    ...{ name: 'scenery', width: 1024, height: 768, entry: join(PAGES, 'scenery.ts') },
+    ...{ several: false, films: false, ends: false, source: false },
+    file: /\.scenery\.(json|ya?ml)$/i,
+    holds: (data) => has(data, 'village', 'city'),
+  },
+  {
     ...{ name: 'person', width: 400, height: 640, entry: join(PAGES, 'person.ts') },
     ...{ several: true, films: false, ends: false, source: false },
     file: /\.person\.(json|ya?ml)$/i,

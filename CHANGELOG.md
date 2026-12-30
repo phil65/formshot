@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `formshot old.scenery.yaml` draws a place that formhouse grows, a village or a city: `--view map` is its plan, north up, with ways,
+  plots, fronts and heights, without building anything; `above`, a side, `square` and the ids of ways, plots and things look at it in 3D,
+  with `time: evening` or `night` as well. Rows are other versions, `--row '{seed: 2}'`: ten villages as maps take 2 to 3 seconds. The facts have what
+  formhouse says of the place, its warnings, and for each version houses, plots, seconds and triangles.
+- `--lib` (`lib`) with a checkout takes its sources, `src/x.ts` for `dist/x.js`: it needs no build any more, and no picture shows
+  what the code was before the last change.
 - `formshot chair.prop.ts` draws a piece of furniture by itself, from the program that formhouse makes it of: from the front, the right and
   a corner, or `--view front,back,left,right,above,three-quarter`, straight on, without perspective and at one scale. Rows set `options`,
   `seed`, a `look` or `grey: true`. The facts have its size, its parts, its options with their ranges and what formhouse's `checkProp` finds,

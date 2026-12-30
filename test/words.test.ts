@@ -38,7 +38,7 @@ describe('a request', () => {
     expect(readRequest({ what: 'villa.json' }, folder)).toMatchObject({ kind: 'house', name: 'villa', folder })
     expect(readRequest({ what: '{body: {build: man}}' }, folder)).toMatchObject({ kind: 'person', folder })
     expect(() => readRequest({ what: 'plain.yaml' }, folder)).toThrow(
-      'name the kind (house, person, svg, piece, formmotion, page)',
+      'name the kind (house, scenery, person, svg, piece, formmotion, page)',
     )
     expect(readRequest({ what: 'plain.yaml', kind: 'person' }, folder).kind).toBe('person')
     // The program of a piece is text for the page, and never code that is run as one.

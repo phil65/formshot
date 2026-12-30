@@ -13,7 +13,13 @@ export interface Lib {
   version: string
 }
 
-function packageIn(folder: string): { name?: string; version?: string } | undefined {
+interface Package {
+  name?: string
+  version?: string
+  exports?: Record<string, string | { import?: string }>
+}
+
+function packageIn(folder: string): Package | undefined {
   try {
     return JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
   } catch {
@@ -33,8 +39,25 @@ export function findLib(name: string, from: string): Lib | undefined {
   }
 }
 
+/**
+ * A checkout has what `dist/view/index.js` was built from beside it, a package from npm doesn't. The sources are taken then: nobody
+ * has to build after each change, and nobody looks at what was there before it.
+ */
+function sourceOf(specifier: string, { name, folder }: Lib): string | undefined {
+  if (!existsSync(join(folder, 'src')) || folder.includes('/node_modules/')) return undefined
+  const { exports } = packageIn(folder) ?? {}
+  const entry = exports?.[`.${specifier.slice(name.length)}`]
+  const built = typeof entry === 'string' ? entry : entry?.import
+  const file = built && /^\.\/dist\/(.+)\.m?js$/.exec(built)
+  const source = file && join(folder, 'src', `${file[1]}.ts`)
+  return source && existsSync(source) ? source : undefined
+}
+
 /** The file of `formhouse/view` in the package that was found. */
-function fileOf(specifier: string, { name, folder, version }: Lib): string {
+function fileOf(specifier: string, lib: Lib): string {
+  const { name, folder, version } = lib
+  const source = sourceOf(specifier, lib)
+  if (source) return source
   try {
     const file = Bun.resolveSync(specifier, `${folder}/`)
     // Without the build Bun may take the package from its cache, in some other version.

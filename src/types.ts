@@ -23,7 +23,7 @@ export interface Clip extends ClipWish {
 export interface Request {
   /** A file, the text itself (`{body: {build: man}}`), or the data; several where the kind takes them (people). */
   what?: unknown
-  /** `house`, `piece`, `person`, `svg`, `page`, or the file of a page entry of one's own. Default: by the name and what is in it. */
+  /** `house`, `piece`, `scenery`, `person`, `svg`, `page`, or the file of a page entry of one's own. Default: by the name and what is in it. */
   kind?: string
   /**
    * Of a house: a film file, its text or its data, or the name of one that is kept with the house. All of it is a clip, or

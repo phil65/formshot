@@ -63,10 +63,37 @@ surprised, asleep, disgusted), `--shading` (smooth, flat, toon: flat paint and a
 
 **Piece of furniture**, see [below](#a-piece-of-furniture): `front`, `back`, `left`, `right`, `above`, `three-quarter`.
 
+**Village or city**, see [below](#a-village-or-a-city): `map`, `above`, a side, `square`, or the id of a way, a plot or a thing.
+
 **Page**: a `.ts` or `.js` file that draws into the page and then sets `window.ready = true`. `three` can be imported without
 installing it, files beside it load by their name, the network is off. With `export const build` it has views and an input of
 its own, and is a kind like the others: `formshot thing.yaml --kind my-kind.ts --view a,b`
 ([docs/design.md](docs/design.md), "The page contract").
+
+## A village or a city
+
+A [scenery](https://github.com/phil65/formhouse/blob/main/docs/scenery.md) is a few lines from which formhouse grows a whole place:
+
+```yaml
+# old.scenery.yaml
+style: fachwerk
+ground: { hills: 6 }
+village: { houses: 45, ways: [Mill Lane, Church Way, Castle Road] }
+water: { river: Mill Brook }
+```
+
+```bash
+formshot old.scenery.yaml --view map,above,square,mill-lane --wrap 2 -o old.png
+formshot old.scenery.yaml --view map --row '{seed: 1}' --row '{seed: 2}' --row '{seed: 3}' --across --size 400x400
+```
+
+- `map` is the plan, north up: ways, plots (dashed: free), houses with their ridges and a red line at their front, water and lines of equal
+  height. Nothing is built for it, so it is the cheap way to judge a layout. `{view: map, focus: square, wide: 80, ids: true}` is a part of it, with ids.
+- `above` shows all of it from its best side, `south-east` from there. `square`, `mill-lane`, `mill-lane-l3` look as somebody who stands
+  there, `mill-lane@south` from above. `{focus: [20, -35], wide: 60, from: west}` and `{eyes: [0, 0], focus: mill-lane, high: 12}` take points,
+  east and north in metres. `time: evening` or `night` lights the windows.
+- **A row is another version**: any field of the file. `null` takes one away; a `city` takes the place of the `village`.
+- The facts say what formhouse says of the place, and of each version how many houses and plots it has and what it cost.
 
 ## A piece of furniture
 
@@ -95,7 +122,7 @@ options: height 1.4 to 2.1 by 0.05 (1.8), reach 0.4 to 1.3 by 0.05 (0.8), …, w
   these, or `{"left door": 0.5}`. The facts name what opens. Where its size is another one the facts say so, and what is wrong only there.
 - Errors and warnings are those of formhouse's `checkProp`, with their lines. A piece with an error is not drawn.
 - What it puts on itself, and a look, are read from its folder, or from `--root`.
-- Whoever works on formhouse itself builds it (`bun run build`) and names the checkout: `--lib ~/dev/formhouse`. It has to be 0.11 or newer.
+- Whoever works on formhouse itself names the checkout: `--lib ~/dev/formhouse`. Its sources are taken as they are, without a build. It has to be 0.11 or newer.
 
 ## Over a drawing
 
@@ -214,13 +241,13 @@ texts: One pool, many agents | Web UI | CLI | IDE plugin | agentpool | router | 
   that formmotion hasn't made is refused.
 - A picture inside it that moves by itself (a GIF, another SVG that moves) goes by the clock.
 - formmotion's sources (`x.draw.yaml`, `x.draw.ts`, `x.clip.js`) are drawn in one step when `--lib` names a folder that has it: a
-  checkout that is built, or a project. It does not come with formshot; without it run `formmotion` first.
+  checkout, or a project. It does not come with formshot; without it run `formmotion` first.
 
 ## Which kind, which version
 
 A file named `x.house.json`, `x.haus`, `x.prop.ts`, `x.person.yaml`, `x.svg` or `x.ts` says what it is, otherwise what is in it does; `--kind house`
 says it for sure. formhouse, formfolk and three come with formshot. `--lib folder` takes them from there instead: a project with
-another version, or a checkout that is built. The facts say which versions drew. formhouse 0.6.3 and formfolk 0.2 are the
+another version, or a checkout, whose sources are used as they are, without a build. The facts say which versions drew. formhouse 0.6.3 and formfolk 0.2 are the
 oldest that were tried and work.
 
 ## The card, or software

@@ -2,7 +2,7 @@
 import { factsText } from './facts.js'
 import { clipWished, filmFirst } from './film.js'
 import { forModel, LONGEST, longestIn } from './for-model.js'
-import { CLIP_GUIDE, FILM_GUIDE, PIECE_GUIDE, ROWS_GUIDE, SVG_GUIDE, VIEWS_GUIDE } from './guide.js'
+import { CLIP_GUIDE, FILM_GUIDE, PIECE_GUIDE, ROWS_GUIDE, SCENERY_GUIDE, SVG_GUIDE, VIEWS_GUIDE } from './guide.js'
 import { say } from './output.js'
 import { until } from './queue.js'
 import { VERSION } from './root.js'
@@ -51,11 +51,13 @@ const list = (description: string) => ({
 
 export const TOOL = {
   name: 'take_picture',
-  description: `Draws a house or a piece of furniture (formhouse), people (formfolk), an SVG that may move, or a page of code (three.js or anything else) and gives the picture with what there is to say about it. Several views come as one sheet. A second look at the same input is quick.
+  description: `Draws a house, a piece of furniture or a whole village or city (formhouse), people (formfolk), an SVG that may move, or a page of code (three.js or anything else) and gives the picture with what there is to say about it. Several views come as one sheet. A second look at the same input is quick.
 
 ${VIEWS_GUIDE}
 
 ${PIECE_GUIDE}
+
+${SCENERY_GUIDE}
 
 ${ROWS_GUIDE}
 
@@ -69,13 +71,13 @@ ${FILM_GUIDE}`,
     properties: {
       what: {
         description:
-          'The path of a file (villa.house.json, chair.prop.ts, anna.person.yaml, arch.svg, scene.ts), or the text itself: {body: {build: woman}}, <svg …>. A list for several people. A film that says what it shows can stand here, too.',
+          'The path of a file (villa.house.json, chair.prop.ts, old.scenery.yaml, anna.person.yaml, arch.svg, scene.ts), or the text itself: {body: {build: woman}}, <svg …>. A list for several people. A film that says what it shows can stand here, too.',
         anyOf: [words, { type: 'object' }, { type: 'array', items: { anyOf: [words, { type: 'object' }] } }],
       },
       kind: {
         ...words,
         description:
-          'house, piece, person, svg, page, or the file of a page entry of your own. Default: by the name and what is in it.',
+          'house, piece, scenery, person, svg, page, or the file of a page entry of your own. Default: by the name and what is in it.',
       },
       film: {
         description:
@@ -123,7 +125,8 @@ ${FILM_GUIDE}`,
       wrap: number('So many side by side: the rows with across, or the views when there is one row.'),
       lib: {
         ...words,
-        description: 'A folder whose formhouse, formfolk, three and formmotion are taken: a project, or a checkout.',
+        description:
+          'A folder whose formhouse, formfolk, three and formmotion are taken: a project, or a checkout, whose sources are used as they are, without a build.',
       },
       root: {
         ...words,

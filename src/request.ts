@@ -53,7 +53,7 @@ function wantedKind(word: string, cwd: string): Kind {
 }
 
 /** `villa` of `/houses/villa.house.json`. */
-const shortName = (path: string) => basename(path).replace(/(\.(house|person|prop|draw|clip))?\.[^.]+$/i, '')
+const shortName = (path: string) => basename(path).replace(/(\.(house|scenery|person|prop|draw|clip))?\.[^.]+$/i, '')
 
 function nameOf(given: Given[], kind: Kind): string {
   const names = given.map(({ path, data }) => {

@@ -1,0 +1,61 @@
+/** A village or a city that formhouse grows, from its file. */
+import { expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Libs } from '../src/libs.js'
+import { studioOf } from './studio.js'
+
+const draw = studioOf()
+const root = mkdtempSync(join(tmpdir(), 'formshot-'))
+const hamlet = join(root, 'hamlet.scenery.yaml')
+writeFileSync(
+  hamlet,
+  'style: fachwerk\nvillage: { houses: 4, ways: [Mill Lane, Church Way] }\ntrees: 5\noutside: none\n',
+)
+
+test('a map of each version, all grown and none built', async () => {
+  const rows = [{ seed: 1 }, { seed: 2 }, { village: null, city: { avenues: 2, streets: 3, houses: 3, outskirts: 0 } }]
+  const { facts, png } = await draw({ what: hamlet, views: ['map'], rows })
+  expect(facts.kind).toBe('scenery')
+  expect(facts.name).toBe('hamlet')
+  expect(facts.scene.join('\n')).toContain('Mill Lane (mill-lane)')
+  const [first, second, city] = facts.pictures.map(({ says }) => says.join('; '))
+  expect(first).toStartWith('4 houses on ')
+  expect(first).not.toContain('built in')
+  expect(second).toContain('2 ways')
+  expect(city).toContain('3 houses on ')
+  expect(city).toContain('5 ways')
+  expect(png.length).toBeGreaterThan(5000)
+})
+
+test('the place itself, from above and from within', async () => {
+  const views = ['above', 'square', 'mill-lane', { eyes: [0, 0], focus: 'church-way', time: 'night' }]
+  const { facts } = await draw({ what: hamlet, views })
+  expect(facts.pictures[0]!.says.join('; ')).toMatch(/built in .* triangles in \d+ draw calls/)
+  expect(facts.console).toEqual([])
+})
+
+test('says what there is instead', async () => {
+  await expect(draw({ what: hamlet, views: ['mil-lane'] })).rejects.toThrow('the ways mill-lane, church-way')
+  await expect(draw({ what: hamlet, rows: [{ sed: 3 }] })).rejects.toThrow('no field is called "sed"')
+  await expect(draw({ what: hamlet, views: [{ time: 'noon' }] })).rejects.toThrow('day, evening, night')
+  await expect(draw({ what: hamlet, views: [{ focus: [1] }] })).rejects.toThrow('[east, north]')
+})
+
+test('a checkout gives its sources, a package what it was built to', () => {
+  const lib = (name: string, sources: boolean) => {
+    const folder = join(root, name)
+    mkdirSync(join(folder, 'dist', 'view'), { recursive: true })
+    const exports = { './view': { types: './dist/view/index.d.ts', import: './dist/view/index.js' } }
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ name: 'formhouse', version: '9.0.0', exports }))
+    writeFileSync(join(folder, 'dist', 'view', 'index.js'), '')
+    if (!sources) return folder
+    mkdirSync(join(folder, 'src', 'view'), { recursive: true })
+    writeFileSync(join(folder, 'src', 'view', 'index.ts'), '')
+    return folder
+  }
+  const found = (folder: string) => new Libs(folder, true).find('formhouse/view', join(folder, 'x.ts'))
+  expect(found(lib('checkout', true))).toEndWith('src/view/index.ts')
+  expect(found(lib('package', false))).toEndWith('dist/view/index.js')
+})

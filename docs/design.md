@@ -152,6 +152,19 @@ clip is a path and a sheet of stills.
   (a hut, 1280 x 720) to six (a house with two floors and a hundred things, whatever the size: it is the shadows), on a computer
   with much else to do.
 
+## A scenery
+
+Whoever works on how formhouse lays out villages and cities has to see many of them, for one seed says little (2026-12-30). So
+`x.scenery.yaml` is a kind, and a row is another version of the file.
+
+- **The map is drawn from the data**, on a canvas of its own: growing takes 0.25 s (`fachwerk`) to 2 s (`downtown`), and nothing is built. What is wrong
+  with a layout (streets that lead nowhere, houses that turn away, gaps) is seen there better than in 3D. All maps of a sheet have one scale.
+- **Grown in the page** as a piece is, with the formhouse of the bundle: styles that are files run in its sandbox there.
+- **24 versions stay grown, 3 stay built** (a city is some 100 MB); all are built by one `SceneryBuilder`.
+- **The sources of a checkout** are bundled in the place of its `dist`. Building it first took 10 s each time, and whoever
+  forgot it judged a picture of the old code. A package from npm has no `src` and is taken as before.
+- The cameras are those of contexter's editor, a little simpler. They belong into formhouse, like the pages of the other kinds (Later).
+
 ## A piece of furniture
 
 An agent that wrote six pieces for formhouse had to write a page for front and side views first, its largest detour (2026-12-30). So
@@ -261,7 +274,6 @@ text says what was sent. The command and `save` write the whole PNG.
 - **The kinds' pages move into formhouse and formfolk**: each library knows its own cameras best, and a version would come with
   the page that fits it. formhouse could then hand over its canvas instead of a JPEG.
 - **resvg for formmotion's clips**: frames that are SVG need no browser. Not now (owner, 2026-12-29): one renderer, no new dependency.
-- Villages (`formhouse/scenery`) as a kind.
 - **On npm**: the first publish needs the owner's login. Once formmotion is there too, its sources can be drawn without `--lib`.
 - **formhouse #71 to #73** (snow at a given second, the stills and the dark limit of a film exported, `readFilm` naming all
   mistakes): when they are built, what `pages/house-film.ts` does in their place can go.
