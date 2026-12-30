@@ -1,5 +1,5 @@
 /** Where one looks at a place from. Points are the plan's: x east, y north, z up, in metres. */
-import { closest } from 'formhouse'
+import { closest, pointInPolygon } from 'formhouse'
 import { type Grown, type GrownHouse, heightAt, type Way } from 'formhouse/scenery'
 import type { Look } from '../src/contract.js'
 
@@ -205,8 +205,12 @@ function onSquare(grown: Grown, high = EYE): Lookout {
   const line = grown.ways[0]?.line
   const [x, y] = grown.city || !line ? [24, 14] : line[1]!
   const far = Math.sqrt(x * x + y * y) || 1
+  const spot = (metres: number): P2 => [(-x / far) * metres, (-y / far) * metres]
+  // Up to its edge: beyond a small one there may be a wall, or a higher terrace.
+  let back = 14
+  while (back > 4 && !pointInPolygon([...spot(back + 1)], grown.square)) back -= 0.5
   return {
-    at: over(grown, [(-x / far) * 14, (-y / far) * 14], high),
+    at: over(grown, spot(back), high),
     // A little beside the way: the linden stands in the middle.
     to: over(grown, [x * 0.8 + y * 0.25, y * 0.8 - x * 0.25], 3.2),
     lens: 50,
