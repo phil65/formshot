@@ -92,7 +92,8 @@ export function wantedOf(look: Look): Wanted {
   // So many metres of what, if nobody says it: of the middle.
   const near = { ...given, focus: given.focus ?? (given.wide === undefined ? undefined : ([0, 0] as P2)) }
   if (name === 'map' || name === 'layout') return { ...near, view: name }
-  if (given.eyes !== undefined) return { ...given, view: 'inside' }
+  // As if one stood there, whatever its id: a street may be called North.
+  if (given.eyes !== undefined || (name === 'inside' && given.focus !== undefined)) return { ...given, view: 'inside' }
   if (['', 'above', 'outside'].includes(name)) return { ...near, view: 'above' }
   if (name in SIDES) return { ...near, view: 'above', from: name }
   return { ...given, view: given.from || given.wide ? 'above' : 'inside', focus: given.focus ?? what }

@@ -166,6 +166,11 @@ function sizeOf(film: Film | undefined, clip: Clip | undefined, { width, height 
   return [Math.round(film.size[0] * scale), Math.round(film.size[1] * scale)]
 }
 
+function rootAsIn(name: string): string {
+  if (/^\/[^/]+(\/[^/]+)*\/?$/.test(name)) return name.replace(/\/$/, '')
+  throw new ShotError(`rootAs is what the files call their folder, like "/files", not ${JSON.stringify(name)}.`)
+}
+
 function libIn(lib: string, cwd: string): string {
   const folder = resolve(cwd, lib)
   if (statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return folder
@@ -216,7 +221,7 @@ export function readRequest(asked: Request, cwd = process.cwd()): Job {
       first.path ? dirname(first.path) : cwd,
       request.root === undefined ? undefined : resolve(cwd, request.root),
     ),
-    ...(request.rootAs !== undefined && { rootAs: request.rootAs.replace(/\/+$/, '') }),
+    ...(request.rootAs !== undefined && { rootAs: rootAsIn(request.rootAs) }),
     options: request.options ?? {},
     views,
     rows: lookList(request.rows, 'rows') ?? [{}],

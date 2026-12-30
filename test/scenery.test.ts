@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { wantedOf } from '../pages/scenery-views.js'
 import { Libs } from '../src/libs.js'
 import { studioOf } from './studio.js'
 
@@ -38,6 +39,11 @@ test('the place itself, from above and from within', async () => {
   expect(facts.pictures[0]!.says.join('; ')).toMatch(/built in .* triangles in \d+ draw calls/)
   expect(facts.pictures[0]!.says.join('\n')).toContain('Mill Lane (mill-lane)')
   expect(facts.console).toEqual([])
+})
+
+test('a street may have the name of a view', () => {
+  expect(wantedOf({ view: 'inside', focus: 'north' })).toMatchObject({ view: 'inside', focus: 'north' })
+  expect(wantedOf({ view: 'north' })).toMatchObject({ view: 'above', from: 'north' })
 })
 
 test('something that stands outside, by itself', async () => {

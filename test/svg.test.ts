@@ -161,6 +161,17 @@ test('no program in it runs, and it loads nothing but files of its folder', asyn
   expect(wider.facts.warnings.join()).not.toContain('secret.svg')
 })
 
+test('a picture by the name a workspace has for its folder', async () => {
+  const work = join(folder, 'work')
+  mkdirSync(join(work, 'cards'), { recursive: true })
+  writeFileSync(join(work, 'logo.svg'), svg('<rect width="40" height="40" fill="red"/>'))
+  const what = join(work, 'cards/card.svg')
+  writeFileSync(what, svg('<image href="/files/logo.svg" width="40" height="40"/>'))
+  const { png } = await own({ what, root: work, rootAs: '/files' })
+  expect(await colours(png, [20, 20])).toEqual([RED])
+  expect(() => own({ what, root: work, rootAs: '/' })).toThrow('like "/files"')
+})
+
 test('the page of a clip is shut in: it reaches neither this page nor a file', async () => {
   const text = await Bun.file(SQUARE).text()
   const what = join(folder, 'bad.html')

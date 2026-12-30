@@ -17,7 +17,7 @@ at each front), above (default, from its best side), a side (south-east), square
 there; with a side from above it: way-1@south; a way at so many metres: way-1:40. Or an object with focus (an id or [east, north] in metres) and wide (metres to be seen) for
 layout, map and above, from (a side) for above, eyes and focus and high (metres above the ground) for a place to stand, ids: true for the
 flat ones, time: evening or night for the others: {view: layout, focus: square, wide: 80, ids: true}, {focus: [20, -35], from: west, wide: 60},
-{eyes: way-1, focus: square, high: 12}. {focus: fountain, alone: true} is a thing by itself, from its front right, or from a side. before: before.json draws in magenta what bun scripts/layouts.ts --keep of formhouse wrote. Rows: any
+{eyes: way-1, focus: square, high: 12}. {view: inside, focus: north} stands at what has the name of a view. {focus: fountain, alone: true} is a thing by itself, from its front right, or from a side. before: before.json draws in magenta what bun scripts/layouts.ts --keep of formhouse wrote. Rows: any
 field of the file, {seed: 3}, {style: timber, options: {...}}; null takes one away. A sheet of seeds: rows [{seed: 1}, ...], across, wrap: 5,
 400 x 400. The facts have numbers for each layout, and all ids when there is one place.`
 

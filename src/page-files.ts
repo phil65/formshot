@@ -94,7 +94,9 @@ export class PageFiles {
     if (url.pathname === FILE) return this.#file(route, url.searchParams.get('name') ?? '', true)
     let name: string
     try {
-      name = decodeURIComponent(nameIn(url.pathname))
+      const { rootAs } = this.place
+      const path = decodeURIComponent(url.pathname)
+      name = rootAs && path.startsWith(`${rootAs}/`) ? path : decodeURIComponent(nameIn(url.pathname))
     } catch {
       return route.fulfill({ status: 400, body: `${url.pathname} is no address: write % as %25` })
     }
