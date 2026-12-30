@@ -277,7 +277,7 @@ export class Studio {
 /** Its own when nobody said from where, in no row either. */
 function viewsOf({ views, rows }: Job, own: Look[] | undefined): Look[] {
   const said = views.length > 1 || Object.keys(views[0] ?? {}).length || rows.some(({ view }) => view !== undefined)
-  return said || !own ? views : own
+  return said || !own?.length ? views : own
 }
 
 /** A page that only draws itself can't be asked for anything. */

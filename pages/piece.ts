@@ -338,6 +338,10 @@ function cornerCamera(middle: Vector3, view: View, { width, height }: Frame, all
       ),
     )
   })
-  camera.position.multiplyScalar(Math.max(...away)).add(middle)
+  const far = Math.max(...away)
+  // In a narrow picture it stands far away.
+  camera.far = far + REACH * 4
+  camera.updateProjectionMatrix()
+  camera.position.multiplyScalar(far).add(middle)
   return camera
 }
