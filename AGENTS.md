@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Pictures and videos from small text files, for agents (houses, people, SVG, pages of code): a library, a command, a daemon and an MCP server over the same code.
+Pictures and videos from small text files, for agents (houses, furniture, people, SVG, pages of code): a library, a command, a daemon and an MCP server over the same code.
 This file is for working **on** formshot; for using it, `README.md`. What was decided and why, the page contract, the
 daemon's protocol and what comes later: `docs/design.md`.
 
@@ -32,8 +32,8 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
   `src/temporary.ts`: the names of clips that nobody named.
 - `src/film.ts`: a film file as far as it is not the house's matter: what it shows, its size. `src/read.ts`: texts and files.
 - `pages/`: code for the browser, shipped as it is. `runtime.ts` is in every page; `film.ts` (the encoder) is a script of its own
-  that only a page with a clip loads, and a daemon bundles it once: after a change there stop it; `house.ts` and `person.ts` are the kinds, `house-film.ts`
-  plays formhouse's films. `svg.ts` with `svg-stage.ts` (the frame in which nothing runs), `svg-time.ts` (what moves, set to a second)
+  that only a page with a clip loads, and a daemon bundles it once: after a change there stop it; `house.ts`, `piece.ts` and `person.ts` are the kinds, `house-film.ts`
+  plays formhouse's films, `studio.ts` is the room with lamps in which people and pieces stand. `svg.ts` with `svg-stage.ts` (the frame in which nothing runs), `svg-time.ts` (what moves, set to a second)
   and `svg-clip.ts` (formmotion's page); `formmotion.ts` makes formmotion's sources into one of these.
 - `src/daemon/`: `place.ts` (the socket), `lock.ts` (only one daemon), `server.ts`, `client.ts` (asks, and starts one), `protocol.ts`.
 - `src/shoot.ts`: with the daemon or without. `src/facts.ts`: the facts as text. `src/mcp.ts` with `src/for-model.ts` (the size of
@@ -47,7 +47,7 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 - Runtime dependencies are `playwright-core`, `yaml`, `three`, `mediabunny` (videos; MPL-2.0, so it stays a dependency
   and no part of it is copied in here) and the two libraries, nothing else.
 - All versions are ranges, so `bun update --latest` moves them; what fixes them is `bun.lock`, which is committed, and CI installs
-  with `--frozen-lockfile`. After an update of formhouse, formfolk or three look at a house and a person.
+  with `--frozen-lockfile`. After an update of formhouse, formfolk or three look at a house, a piece and a person.
 - The core knows no houses and no people. What a kind can do is in its page entry.
 - What is wrong is said with what to write instead. A file with errors is not drawn as something else.
 - Same input, same picture in software. `look` must not depend on what was drawn before.

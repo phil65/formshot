@@ -45,6 +45,7 @@ export const build = async (input, host) => {        // once for each input
   `ImageBitmap`. It is Playwright's screenshot, asked for like a file (`/-/photograph`), and answered to the page only, not to a
   frame in it. 50 ms on a card, some 200 in software.
 - **`size`** is what it measures by itself: that of a picture when nobody asked for one, and with one side asked for the other follows.
+- **`views`** are the columns of the sheet when nobody asks for any, in a row neither (`view`).
 - An `Error` that is thrown is for the caller, and its message is all they see. A `TypeError` and its like are bugs: they come
   with their stack, and the scene is thrown away.
 - An entry **without** `build` just draws and sets `window.ready = true`. It is photographed as it is and has no views.
@@ -150,6 +151,25 @@ clip is a path and a sheet of stills.
   person, software up to about a second when the computer is busy, and a clip that is well should not end by a default. A frame of a house in software took one second
   (a hut, 1280 x 720) to six (a house with two floors and a hundred things, whatever the size: it is the shadows), on a computer
   with much else to do.
+
+## A piece of furniture
+
+An agent that wrote six pieces for formhouse had to write a page for front and side views first, its largest detour (2026-12-30). So
+`x.prop.ts` is a kind, `piece`.
+
+- **The program runs in the page**, in formhouse's sandbox (an interpreter, psychoscript, that reaches only what it is given). The page has
+  no network, no script but its bundle and only files of one folder, and the pieces that a house names have always run there. In
+  formshot's own process it would be a second place for foreign code, beside other jobs, and with formshot's formhouse instead of the
+  one that `lib` names. An endless program ends after formhouse's 3 s.
+- **`checkProp`** says what is wrong, and nothing here checks anything a second time. A look file that is missing is an error here: formhouse
+  warns and draws the piece without it, which would be a picture of something else.
+- **Straight on is orthographic**, and all elevations of a sheet have one scale and stand on one line, also across rows: that is what
+  makes both ends of an option comparable. `three-quarter` has a long lens (20°), and one distance for all.
+- **The studio is that of the people** (`pages/studio.ts`): lamps only, quick in software, that turn with the camera, so the back is as well
+  lit as the front. The lamps are set for somebody of two metres, so the largest piece of a sheet is scaled to that. Colours are close to
+  those in a house but not the same: a house has a sky and tone mapping.
+- **Grey** changes the surfaces of the parts, not the materials: textures, glow and glass go, too.
+- **Later, when somebody needs it**: doors and drawers open (`open`), `changes`, several pieces on one sheet to compare them.
 
 ## Films of a house
 

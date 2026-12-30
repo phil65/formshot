@@ -1,6 +1,6 @@
 # formshot
 
-Pictures and videos from small text files, for agents: a house ([formhouse](https://github.com/phil65/formhouse)), people
+Pictures and videos from small text files, for agents: a house or a piece of furniture ([formhouse](https://github.com/phil65/formhouse)), people
 ([formfolk](https://github.com/phil65/formfolk)), an SVG that moves, or any page of code that draws. One command, a PNG, and what there is to
 say about it. No page to write, no browser to drive.
 
@@ -10,6 +10,7 @@ bun add -g formshot                 # needs Bun, and Google Chrome or playwright
 formshot villa.house.json --view south-east,ground,kitchen -o villa.png
 formshot '{body: {build: woman}}' --view front,face -o p.png
 formshot anna.person.yaml bruno.person.yaml --pose stand,sit
+formshot chair.prop.ts
 formshot scene.ts --size 1400x900
 formshot anna.person.yaml --view side --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
 formshot tour.film.yaml -o tour.mp4
@@ -60,10 +61,39 @@ Rows, each value one: `--pose` (a, stand, arms-up, squat, sit, stride, twist), `
 surprised, asleep, disgusted), `--shading` (smooth, flat, toon: flat paint and an ink line), `--shape jaw_drop=0.6`. What they do, as stills:
 `--order 'go: {to: [0, 0, 3]}' --at 0,0.5,1`.
 
+**Piece of furniture**, see [below](#a-piece-of-furniture): `front`, `back`, `left`, `right`, `above`, `three-quarter`.
+
 **Page**: a `.ts` or `.js` file that draws into the page and then sets `window.ready = true`. `three` can be imported without
 installing it, files beside it load by their name, the network is off. With `export const build` it has views and an input of
 its own, and is a kind like the others: `formshot thing.yaml --kind my-kind.ts --view a,b`
 ([docs/design.md](docs/design.md), "The page contract").
+
+## A piece of furniture
+
+A [piece](https://github.com/phil65/formhouse/blob/main/docs/props.md) that is a program in a file of its own, alone on plain ground, while
+one writes it:
+
+```bash
+formshot chair.prop.ts                                             # front, right and three-quarter
+formshot chair.prop.ts --view front,right,back,left,above,three-quarter --wrap 3
+formshot chair.prop.ts --row '{options: {width: 0.4}}' --row '{options: {width: 0.6}}'      # both ends of an option
+formshot shelf.prop.ts --view front --row '{seed: 1}' --row '{seed: 2}' --row '{seed: 3}' --across
+formshot chair.prop.ts --row '{look: {wood: "#86512f"}}' --row '{look: oak.look.json}' --row '{grey: true}'
+```
+
+```
+piece "arclamp", 1440 x 622, 3 pictures
+Arc lamp: 0.34 m wide, 1.14 m deep, 1.81 m high; 6 parts
+options: height 1.4 to 2.1 by 0.05 (1.8), reach 0.4 to 1.3 by 0.05 (0.8), …, wood a color (#b38a5e)
+```
+
+- All views but `three-quarter` are straight on and without perspective, and everything on a sheet has one scale: what looks larger is
+  larger. Below the line is the floor. `left` and `right` are those of somebody who stands before it.
+- A row may set `options`, `seed`, `look` (its values, a whole look, or the name of a file), `grey: true` (every part in one grey, to
+  judge the form) and `high`, the height of the room. Where its size is another one the facts say so, and what is wrong only there.
+- Errors and warnings are those of formhouse's `checkProp`, with their lines. A piece with an error is not drawn.
+- What it puts on itself, and a look, are read from its folder, or from `--root`.
+- Whoever works on formhouse itself builds it (`bun run build`) and names the checkout: `--lib ~/dev/formhouse`. It has to be 0.11 or newer.
 
 ## Over a drawing
 
@@ -186,7 +216,7 @@ texts: One pool, many agents | Web UI | CLI | IDE plugin | agentpool | router | 
 
 ## Which kind, which version
 
-A file named `x.house.json`, `x.haus`, `x.person.yaml`, `x.svg` or `x.ts` says what it is, otherwise what is in it does; `--kind house`
+A file named `x.house.json`, `x.haus`, `x.prop.ts`, `x.person.yaml`, `x.svg` or `x.ts` says what it is, otherwise what is in it does; `--kind house`
 says it for sure. formhouse, formfolk and three come with formshot. `--lib folder` takes them from there instead: a project with
 another version, or a checkout that is built. The facts say which versions drew. formhouse 0.6.3 and formfolk 0.2 are the
 oldest that were tried and work.

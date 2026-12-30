@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `formshot chair.prop.ts` draws a piece of furniture by itself, from the program that formhouse makes it of: from the front, the right and
+  a corner, or `--view front,back,left,right,above,three-quarter`, straight on, without perspective and at one scale. Rows set `options`,
+  `seed`, a `look` or `grey: true`. The facts have its size, its parts, its options with their ranges and what formhouse's `checkProp` finds,
+  with the lines. Such a file was run as a page of code before, which it isn't.
+- A page entry of your own can say which `views` are shown when nobody asks for any.
+- A row that switches something on is called by its name (`grey`, not `true`).
 - `{focus: sofa, alone: true, from: east}` is one picture from the east. `from` was ignored without a word; without it, it is the
   front and the back as before.
 - `--wrap N` counts the views when a sheet has one row, with and without `--across`: `--view a,b,c,d --wrap 2` is two by two. With

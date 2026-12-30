@@ -23,7 +23,7 @@ export interface Clip extends ClipWish {
 export interface Request {
   /** A file, the text itself (`{body: {build: man}}`), or the data; several where the kind takes them (people). */
   what?: unknown
-  /** `house`, `person`, `svg`, `page`, or the file of a page entry of one's own. Default: by the name and what is in it. */
+  /** `house`, `piece`, `person`, `svg`, `page`, or the file of a page entry of one's own. Default: by the name and what is in it. */
   kind?: string
   /**
    * Of a house: a film file, its text or its data, or the name of one that is kept with the house. All of it is a clip, or
@@ -36,7 +36,7 @@ export interface Request {
   rows?: Look[]
   /** A video of these seconds instead of a picture; the whole sheet moves. The picture is then a sheet of stills. */
   clip?: ClipWish
-  /** For the building, as far as the kind has any. */
+  /** For the building, as far as the kind has any: a piece's own, `{ width: 1.2 }`. */
   options?: Record<string, unknown>
   /** Of one picture, in pixels. Default: its own size if it has one; with one side given the other follows. */
   width?: number

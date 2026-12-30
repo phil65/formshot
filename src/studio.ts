@@ -3,6 +3,7 @@ import { type Opened, openBrowser } from './browser.js'
 import { type Bundle, Bundles } from './bundle.js'
 import { type ClipPlan, type End, endOf, planClip, secondOf, spanOf, timeFor } from './clip.js'
 import { kindNamed } from './kinds.js'
+import type { Look } from './contract.js'
 import { deadline, Late, Queue, until } from './queue.js'
 import { fitted, looksOf, planSheet, rowsOf } from './sheet.js'
 import { type Film, Gone, PageError, Scene } from './scene.js'
@@ -138,7 +139,7 @@ export class Studio {
       const scene = await until(signal, entry.opening)
       if (!found.kept) times.build = scene.seconds
       const { summary } = scene
-      job = { ...asked, ...fitted(asked, summary.size) }
+      job = { ...asked, ...fitted(asked, summary.size), views: viewsOf(asked, summary.views) }
       if (job.clip) refuseStill(job, scene)
       else if (!summary.looks) refuseViews(job)
       if (job.over && !summary.looks) refuseOver(job)
@@ -271,6 +272,12 @@ export class Studio {
     const scene = await entry.opening.catch(() => undefined)
     if (scene && !scene.ended) await scene.kill()
   }
+}
+
+/** Its own when nobody said from where, in no row either. */
+function viewsOf({ views, rows }: Job, own: Look[] | undefined): Look[] {
+  const said = views.length > 1 || Object.keys(views[0] ?? {}).length || rows.some(({ view }) => view !== undefined)
+  return said || !own ? views : own
 }
 
 /** A page that only draws itself can't be asked for anything. */

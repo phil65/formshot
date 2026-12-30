@@ -58,9 +58,10 @@ export function fitted({ width, height, free = [] }: Size & { free?: (keyof Size
   return free.length > 1 ? size : free[0] === 'width' ? { ...size, height } : { ...size, width }
 }
 
-/** A value as a label has it: `sit`, `at 0.5`, `{to: [0,0,2]}`. */
+/** A value as a label has it: `sit`, `at 0.5`, `grey`, `{to: [0,0,2]}`. */
 function said(key: string, value: unknown): string {
   if (typeof value === 'string') return value
+  if (value === true && key) return key
   const text = JSON.stringify(value)?.replaceAll('"', '') ?? ''
   return typeof value === 'number' ? `${key} ${text}` : text
 }

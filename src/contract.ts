@@ -83,6 +83,8 @@ export interface Built {
    * With several looks it goes on until the last one ends, and the others show their end.
    */
   lasts?(look: Look): Lasting | Promise<Lasting>
+  /** The columns of the sheet when nobody asks for any. Default: one picture, whose look has no `view`. */
+  views?: Look[]
   /** What was built, with the names a view can use. */
   says?: string[]
   /** What looks wrong with it, and what to write instead. */

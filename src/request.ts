@@ -25,7 +25,7 @@ const kindOfFile = (path: string) => KINDS.find(({ file }) => file.test(path))
 /** `kind`: the one that was named. */
 function read(one: unknown, cwd: string, kind?: Kind): Given {
   if (typeof one !== 'string') return { data: one }
-  if (isText(one)) return { data: isMarkup(one) ? { text: one } : readText(one, 'The text') }
+  if (isText(one)) return { data: kind?.source || isMarkup(one) ? { text: one } : readText(one, 'The text') }
   const path = pathOf(one, cwd)
   const { source = false } = kind ?? kindOfFile(path) ?? {}
   if (isCode(path) && !source) return { path }
@@ -53,7 +53,7 @@ function wantedKind(word: string, cwd: string): Kind {
 }
 
 /** `villa` of `/houses/villa.house.json`. */
-const shortName = (path: string) => basename(path).replace(/(\.(house|person|draw|clip))?\.[^.]+$/i, '')
+const shortName = (path: string) => basename(path).replace(/(\.(house|person|prop|draw|clip))?\.[^.]+$/i, '')
 
 function nameOf(given: Given[], kind: Kind): string {
   const names = given.map(({ path, data }) => {

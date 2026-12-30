@@ -2,7 +2,7 @@
 import { factsText } from './facts.js'
 import { clipWished, filmFirst } from './film.js'
 import { forModel, LONGEST, longestIn } from './for-model.js'
-import { CLIP_GUIDE, FILM_GUIDE, ROWS_GUIDE, SVG_GUIDE, VIEWS_GUIDE } from './guide.js'
+import { CLIP_GUIDE, FILM_GUIDE, PIECE_GUIDE, ROWS_GUIDE, SVG_GUIDE, VIEWS_GUIDE } from './guide.js'
 import { say } from './output.js'
 import { until } from './queue.js'
 import { VERSION } from './root.js'
@@ -51,9 +51,11 @@ const list = (description: string) => ({
 
 export const TOOL = {
   name: 'take_picture',
-  description: `Draws a house (formhouse), people (formfolk), an SVG that may move, or a page of code (three.js or anything else) and gives the picture with what there is to say about it. Several views come as one sheet. A second look at the same input is quick.
+  description: `Draws a house or a piece of furniture (formhouse), people (formfolk), an SVG that may move, or a page of code (three.js or anything else) and gives the picture with what there is to say about it. Several views come as one sheet. A second look at the same input is quick.
 
 ${VIEWS_GUIDE}
+
+${PIECE_GUIDE}
 
 ${ROWS_GUIDE}
 
@@ -67,17 +69,17 @@ ${FILM_GUIDE}`,
     properties: {
       what: {
         description:
-          'The path of a file (villa.house.json, anna.person.yaml, arch.svg, scene.ts), or the text itself: {body: {build: woman}}, <svg …>. A list for several people. Not needed when film is a file that says what it shows.',
+          'The path of a file (villa.house.json, chair.prop.ts, anna.person.yaml, arch.svg, scene.ts), or the text itself: {body: {build: woman}}, <svg …>. A list for several people. A film that says what it shows can stand here, too.',
         anyOf: [words, { type: 'object' }, { type: 'array', items: { anyOf: [words, { type: 'object' }] } }],
       },
       kind: {
         ...words,
         description:
-          'house, person, svg, page, or the file of a page entry of your own. Default: by the name and what is in it.',
+          'house, piece, person, svg, page, or the file of a page entry of your own. Default: by the name and what is in it.',
       },
       film: {
         description:
-          'Of a house, a video of it: the path of a film (tour.film.yaml), its data or its keys, or the name of one that the house keeps. The path of a film that says what it shows can be `what`, too. With rows: [{at: 4.5}] a picture of that second.',
+          'Of a house: the path of a film (tour.film.yaml), its data or its keys, or the name of one that the house keeps. With rows: [{at: 4.5}] a picture of that second.',
         anyOf: [words, { type: 'object' }, { type: 'array', items: {} }],
       },
       views: list('The columns of the sheet: words, or objects.'),
@@ -100,14 +102,18 @@ ${FILM_GUIDE}`,
           },
         },
       },
-      options: { type: 'object', description: 'For the building: {body: coarse} grows people with fewer vertices.' },
+      options: {
+        type: 'object',
+        description:
+          'For the building: those of a piece ({width: 1.2}), or {body: coarse} for people with fewer vertices.',
+      },
       width: number('Of one picture, in pixels. An SVG has its own size, and with one side the other follows.'),
       height: number('Of one picture, in pixels.'),
       background: { ...words, description: 'A CSS colour behind people, or an SVG that is clear in places.' },
       over: {
         ...words,
         description:
-          'The path of a drawing (PNG, JPEG, WebP, GIF) that each picture is laid over, or a part of it: sheet.png@left,top,right,bottom. Both figures are brought to one scale; what only the drawing has is cyan, what only the picture has red, and the text says how far they agree. Both need a plain background.',
+          'The path of a drawing (PNG, JPEG, WebP, GIF), or of a part of it (sheet.png@left,top,right,bottom), that each picture is laid over at one scale: cyan is only in the drawing, red only in the picture, and the text says how far they agree. Both need a plain background.',
       },
       labels: {
         type: 'boolean',
@@ -133,7 +139,7 @@ ${FILM_GUIDE}`,
       ),
       save: {
         ...words,
-        description: `Also writes the picture to this path, as PNG and in full size. For a clip the path of the video, .mp4 or .webm; without it that is a temporary file, which the text names: only the last ${KEPT} stay, and none when this server ends.`,
+        description: `Also writes the picture to this path, as PNG and in full size; for a clip the video, .mp4 or .webm. Without it a video is a temporary file that the text names: only the last ${KEPT} stay, and none when this server ends.`,
       },
     },
   },

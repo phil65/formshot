@@ -38,9 +38,15 @@ describe('a request', () => {
     expect(readRequest({ what: 'villa.json' }, folder)).toMatchObject({ kind: 'house', name: 'villa', folder })
     expect(readRequest({ what: '{body: {build: man}}' }, folder)).toMatchObject({ kind: 'person', folder })
     expect(() => readRequest({ what: 'plain.yaml' }, folder)).toThrow(
-      'name the kind (house, person, svg, formmotion, page)',
+      'name the kind (house, person, svg, piece, formmotion, page)',
     )
     expect(readRequest({ what: 'plain.yaml', kind: 'person' }, folder).kind).toBe('person')
+    // The program of a piece is text for the page, and never code that is run as one.
+    const text = 'export default () => ({ parts: [] })\n'
+    writeFileSync(join(folder, 'chair.prop.ts'), text)
+    const input = { name: 'chair.prop.ts', text }
+    expect(readRequest({ what: 'chair.prop.ts' }, folder)).toMatchObject({ kind: 'piece', name: 'chair', input })
+    expect(readRequest({ what: text, kind: 'piece' }, folder)).toMatchObject({ kind: 'piece', input: { text } })
   })
   test('says what is wrong with it', () => {
     expect(() => readRequest({ what: 'no.yaml' }, folder)).toThrow('There is no file')

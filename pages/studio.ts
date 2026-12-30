@@ -1,11 +1,11 @@
-/** A plain room with three lamps, where people stand for their pictures. */
+/** A plain room with three lamps, where people and pieces of furniture stand for their pictures. */
 import {
+  type Camera,
   Color,
   DirectionalLight,
   HemisphereLight,
   Mesh,
   PCFSoftShadowMap,
-  type PerspectiveCamera,
   PlaneGeometry,
   Scene,
   ShadowMaterial,
@@ -19,9 +19,14 @@ const BACKGROUND = '#e8e6e1'
 export interface Studio {
   renderer: WebGLRenderer
   scene: Scene
-  /** Puts the lamps where they light what a camera at this angle sees: every view is lit alike. */
-  light(centre: Vector3, turn: number): void
-  draw(camera: PerspectiveCamera, frame: Frame): HTMLCanvasElement
+  /** What takes the shadows, at height 0. */
+  ground: Mesh
+  /**
+   * Puts the lamps where they light what a camera at this angle sees: every view is lit alike. `reach`: how far around the
+   * centre something throws a shadow; without it as far as a person does.
+   */
+  light(centre: Vector3, turn: number, reach?: number): void
+  draw(camera: Camera, frame: Frame): HTMLCanvasElement
 }
 
 export function createStudio(): Studio {
@@ -40,7 +45,8 @@ export function createStudio(): Studio {
   return {
     renderer,
     scene,
-    light(centre, turn) {
+    ground,
+    light(centre, turn, reach) {
       const side = new Vector3(Math.cos(turn), 0, -Math.sin(turn))
       const front = new Vector3(Math.sin(turn), 0, Math.cos(turn))
       const put = (lamp: DirectionalLight, aside: number, high: number, near: number) => {
@@ -51,6 +57,10 @@ export function createStudio(): Studio {
       }
       put(key, -2, 3.2, 2.6)
       put(fill, 3, 0.6, 2)
+      if (reach !== undefined) {
+        Object.assign(key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach })
+        key.shadow.camera.updateProjectionMatrix()
+      }
       // The floor that takes the shadows is under whoever goes far, too.
       ground.position.set(centre.x, 0, centre.z)
     },

@@ -20,6 +20,8 @@ export interface Summary {
   /** It knows how long a look goes on. */
   lasts: boolean
   size?: { width: number; height: number }
+  /** Those to show when nobody asks for any. */
+  views?: Look[]
   renderer: string | null
   says: string[]
   warnings: string[]

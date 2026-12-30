@@ -1,10 +1,15 @@
 /** What a caller has to know of the kinds, in short: for `--help` and for the tool's description. */
 export const VIEWS_GUIDE = `Views of a house: outside (default), a side or corner to look from (south, north-east, …), above, the id of a floor
 (cut open from above), of a room or of a thing; with a side: kitchen@above. Or an object: {eyes: sofa, focus: stove} as if
-one sat there, {focus: sofa, alone: true} without the house (from: east counts, too), {view: ground, lines: true} with the cables in the walls.
+one sat there, {focus: sofa, alone: true} without the house (also with from), {view: ground, lines: true} with the cables in the walls.
 The facts name the ids there are.
 Views of a person: front (default), side, back, three-quarter, above, face, face-side, face-three-quarter, face-back,
 face-above, bust, hand, feet.`
+
+export const PIECE_GUIDE = `A piece of furniture (chair.prop.ts, a program for formhouse) stands alone on plain ground. Views: front, back, left, right, above
+(all straight on and at one scale), three-quarter; default: a sheet of front, right, three-quarter. Rows: options ({width: 1.2}), seed,
+look (its values {wood: "#86512f"}, or a file), grey: true for the form alone. The facts have its size, parts, options with their
+ranges, and errors and warnings with their lines.`
 
 export const ROWS_GUIDE = `Rows for people: pose (a, stand, arms-up, squat, sit, stride, twist), mood (calm, smile, laugh, angry, sad, surprised, asleep,
 disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat, toon), or orders with at: what they do from second 0 on, and the
@@ -15,17 +20,15 @@ export const FILM_GUIDE = `A film of a house: a file ({version: 1, show: villa.h
 the camera is (at: [x, y, z] or a room or door; or focus: id with from: south, height; or orbit: degrees), what it looks at (look: id or ahead),
 seconds to get there, hold, lens, say: words on the picture. A shot begins with a cut, blend: 1 or fade: 1. Things change meanwhile:
 {what: roof, shot: 2, after: 1, seconds: 2, to: {opacity: 0, up: 2}}, {what: scene, keys: [{sun: {month: 6, hour: 9}}, {sun: {month: 6, hour: 21},
-seconds: 8}]}. Metres; x east, y north, z up. Doors open for the camera; through a wall it goes only by mistake, and the facts say where.
-All of it is a clip (clip takes a part of it); with at it is a picture of single seconds. Its stills are its keys.`
+seconds: 8}]}. Metres; x east, y north, z up. Doors open for the camera; the facts say where it goes through a wall.
+All of it is a clip (clip takes a part of it); with at it is a picture of single seconds.`
 
 export const SVG_GUIDE = `SVG, still or moving by itself (SMIL, CSS animations): a file (x.svg) or its text, or the page that formmotion makes of a clip
 (x.html from \`formmotion x.clip.js\`). No views. The picture has its own size (one side asked for: the other follows). Without at
-it is the second at which what moves only once has come to rest (second 0 when all goes in rounds, and for a clip page, which may be
-empty there); the facts say which, and how long it moves. Its clip needs no seconds:
-all of a clip page in its own frames a second, or until everything in the SVG has moved once. No script in it runs, nothing is loaded
-but files of its folder. formmotion's sources (x.draw.yaml, x.clip.js) are drawn at once with lib: a folder that has formmotion, built.`
+it is shown where what moves once has come to rest (a clip page at second 0, where it may be empty); the facts name that second and how
+long it moves. Its clip needs no seconds. No script in it runs, and it loads only files of its folder. formmotion's sources (x.draw.yaml, x.clip.js) are drawn at once with lib: a folder that has formmotion, built.`
 
-export const CLIP_GUIDE = `A clip is a video of the sheet over some seconds, for what moves: people with orders ({to: 3}, and rows: [{orders: [{go: {to: [0, 0,
+export const CLIP_GUIDE = `A clip is a video of the sheet, for what moves: people with orders ({to: 3}, and rows: [{orders: [{go: {to: [0, 0,
 3]}}]}]), a house with a film, an SVG that moves ({}: all of it), or a page whose build returns \`moves: true\`. The answer is the path of the video, and as the picture up to eight stills of it,
 each with its second. A single moment is cheaper: orders with at.`
 
@@ -35,19 +38,20 @@ export const HELP = `formshot: pictures and videos of 3D things and of SVG, from
   formshot '{body: {build: woman}}' --view front,face --mood smile -o anna.png
   formshot anna.person.yaml bruno.person.yaml --pose stand,sit
   formshot anna.person.yaml --order 'go: {to: [0, 0, 3]}' --clip 0..3 -o walk.mp4
+  formshot chair.prop.ts --row '{options: {width: 0.6}}' --row '{options: {width: 1.4}}'     a piece of furniture
   formshot tour.film.yaml -o tour.mp4          a film of the house that it names
   formshot arch.svg --at 0,1.5 -o arch.png     an SVG, still or moving; -o arch.mp4: a video of it
   formshot scene.ts                 a page of your own: it draws, then sets window.ready = true
   formshot mcp                      a server with one tool, over stdio
   formshot daemon status|stop|run   the process that keeps the browser and the scenes
 
-Prints the path of the picture (or of the video and its stills) and what there is to say about it. What is drawn: a house (formhouse), one or several
-people (formfolk), an SVG or a clip of formmotion (x.html), or a file of code; as a file, or as the text itself in braces.
+Prints the path of the picture (or of the video and its stills) and what there is to say about it. What is drawn: a house or a piece of
+furniture (formhouse), one or several people (formfolk), an SVG or a clip of formmotion (x.html), or a file of code; as a file, or as the text itself in braces.
 
   -o, --out FILE      default: the name of the input with .png, in this folder
   --view A,B          the columns of the sheet; words, or objects: '{focus: sofa, from: above}'
   --size 800x600      of one picture; an SVG has its own
-  --kind KIND         house, person, svg, page, or the file of a page entry of your own
+  --kind KIND         house, piece, person, svg, page, or the file of a page entry of your own
   --film FILM         of a house: a file (tour.film.yaml), its keys '[{focus: house, from: south-west}, {orbit: 180, seconds: 8}]',
                       or the name of one it keeps; all of it, or --clip 4..8, or single seconds as pictures: --at 4.5,12
   --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout; formmotion too
@@ -74,6 +78,8 @@ For people, each value a row (several with commas):
   --order 'go: {to: [0, 0, 3]}' (several times)
 
 ${VIEWS_GUIDE}
+
+${PIECE_GUIDE}
 
 ${SVG_GUIDE}
 

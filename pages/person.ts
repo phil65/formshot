@@ -21,7 +21,7 @@ import { type FigureObject, figureObject } from 'formfolk/three'
 import { Box3, DoubleSide, FrontSide, GridHelper, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three'
 import type { Build, Frame, InClip, Look, Taken } from '../src/contract.js'
 import { breathe } from './breathe.js'
-import { createStudio, type Studio } from './person-studio.js'
+import { createStudio, type Studio } from './studio.js'
 import { assertAlive } from './webgl.js'
 
 type FrameName = 'body' | 'face' | 'bust' | 'hand' | 'feet'

@@ -225,8 +225,14 @@ export function begin(load: () => Promise<unknown>): void {
         const { build } = await entry
         if (typeof build === 'function') built = await build(input, { options, file, photograph })
         else await drawn()
-        const { says = [], warnings = [], rows = [{}], moves = false, lasts, size } = built ?? {}
-        const knows = { looks: built !== undefined, moves, lasts: lasts !== undefined, ...(size && { size }) }
+        const { says = [], warnings = [], rows = [{}], moves = false, lasts, size, views } = built ?? {}
+        const knows = {
+          looks: built !== undefined,
+          moves,
+          lasts: lasts !== undefined,
+          ...(size && { size }),
+          ...(views && { views }),
+        }
         const summary: Summary = { ...knows, renderer: rendererName(), says, warnings, rows }
         return summary
       } catch (error) {
