@@ -41,6 +41,28 @@ test('says what is not in the picture', async () => {
   expect(facts.pictures[0]!.missing[0]).toContain('"chair" is behind a wall')
 })
 
+test('a thing alone is seen from the front and from behind, or from the side that is asked for', async () => {
+  const alone = { focus: 'chair', alone: true }
+  const views = [alone, { ...alone, from: 'east' }, { ...alone, from: 'west' }, { view: 'chair@east', alone: true }]
+  const { facts } = await draw({ what: house(), views })
+  expect(facts.pictures.map(({ says }) => says.join())).toEqual([
+    'alone, from the front and from behind',
+    'alone, from the east',
+    'alone, from the west',
+    'alone, from the east',
+  ])
+  const one = async (view: object) => Buffer.from((await draw({ what: house(), views: [view as never] })).png)
+  const [both, east, west, same] = [
+    await one(views[0]!),
+    await one(views[1]!),
+    await one(views[2]!),
+    await one(views[3]!),
+  ]
+  expect(east.equals(same)).toBe(true)
+  expect(east.equals(west) || east.equals(both)).toBe(false)
+  await expect(draw({ what: house(), views: [{ ...alone, from: 'above' }] })).rejects.toThrow('leave out alone')
+})
+
 test('says what is wrong with a view, or with the house', async () => {
   await expect(draw({ what: house(), views: ['chari'] })).rejects.toThrow('did you mean chair')
   await expect(draw({ what: house(), views: [{ form: 'south' }] })).rejects.toThrow('has no "form"')

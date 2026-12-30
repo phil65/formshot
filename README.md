@@ -47,7 +47,7 @@ Several with commas are the columns of one sheet. Words, or objects in braces.
 | `kitchen@above` | one of these from a side |
 | `{eyes: sofa, focus: stove}` | as if one sat on the sofa and looked at the stove |
 | `{focus: sofa, around: [table]}` | with more things in the picture |
-| `{focus: sofa, alone: true}` | without the house, from the front and from behind |
+| `{focus: sofa, alone: true}` | without the house, from the front and from behind; with `from: east` from there |
 | `{view: ground, lines: true}` | with the cables and pipes in the walls |
 
 Files a house names (pictures, props) are read from its folder and nowhere else. When it names one outside (`../logo.svg`),

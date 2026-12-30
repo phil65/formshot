@@ -134,6 +134,8 @@ function targetOf(house: House, look: Look): Target {
   if (target.alone && !house.objects.some(({ id }) => id === target.focus)) {
     throw new Error('Only a thing can be alone in the picture: {focus: <id of a thing>, alone: true}.')
   }
+  if (target.alone && target.from === 'above')
+    throw new Error('A thing alone is seen from a side or corner, not from above: leave out alone, or say from: south.')
   return resolve(house, target)
 }
 
@@ -141,8 +143,7 @@ function targetOf(house: House, look: Look): Target {
 
 async function take(stage: Stage, look: Look, frame: Frame): Promise<Taken> {
   const target = targetOf(stage.house, look)
-  if (target.alone)
-    return { picture: await alone(stage, target.focus!, frame), says: ['alone, from the front and from behind'] }
+  if (target.alone) return alone(stage, target, frame)
   // The walls of a floor are built when it is first shown, and their pictures come a little later.
   for (let again = 0; ; again++) {
     let arrived = false
@@ -164,17 +165,24 @@ async function imageOf(url: string): Promise<HTMLImageElement> {
   return image
 }
 
-async function alone(stage: Stage, focus: string, frame: Frame): Promise<HTMLCanvasElement> {
+/** Where a side is, as an angle from the south towards the east. */
+const turnOf = (side: string) => ((4 - SIDES.indexOf(side)) * Math.PI) / 4
+
+/** Without the house: from the side that was asked for, else from its front and from behind. */
+async function alone(stage: Stage, { focus, from }: Target, frame: Frame): Promise<Taken> {
   await stage.materials.loaded()
+  // formhouse counts from the front of the thing, and a side is one of the house.
+  const front = ((stage.house.objects.find(({ id }) => id === focus)?.rotation ?? 0) * Math.PI) / 180
+  const turns = from ? [front - turnOf(from)] : [0.5, Math.PI + 0.5]
   const canvas = document.createElement('canvas')
   canvas.width = frame.width
   canvas.height = frame.height
-  const width = Math.floor(frame.width / 2)
-  for (const [i, portrait] of [0.5, Math.PI + 0.5].entries()) {
-    const url = shoot(stage, { ...frame, width, target: { view: 'outside', focus }, portrait })
+  const width = Math.floor(frame.width / turns.length)
+  for (const [i, portrait] of turns.entries()) {
+    const url = shoot(stage, { ...frame, width, target: { view: 'outside', focus: focus! }, portrait })
     canvas.getContext('2d')!.drawImage(await imageOf(url), i * width, 0)
   }
-  return canvas
+  return { picture: canvas, says: [`alone, from the ${from ?? 'front and from behind'}`] }
 }
 
 // ── What there is to say about it ───────────────────────────────────────────

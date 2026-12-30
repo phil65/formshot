@@ -1,7 +1,7 @@
 /** What a caller has to know of the kinds, in short: for `--help` and for the tool's description. */
 export const VIEWS_GUIDE = `Views of a house: outside (default), a side or corner to look from (south, north-east, …), above, the id of a floor
 (cut open from above), of a room or of a thing; with a side: kitchen@above. Or an object: {eyes: sofa, focus: stove} as if
-one sat there, {focus: sofa, alone: true} without the house, {view: ground, lines: true} with the cables in the walls.
+one sat there, {focus: sofa, alone: true} without the house (from: east counts, too), {view: ground, lines: true} with the cables in the walls.
 The facts name the ids there are.
 Views of a person: front (default), side, back, three-quarter, above, face, face-side, face-three-quarter, face-back,
 face-above, bust, hand, feet.`
