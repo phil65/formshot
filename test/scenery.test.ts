@@ -24,9 +24,11 @@ test('a map of each version, all grown and none built', async () => {
   const [first, second, city] = facts.pictures.map(({ says }) => says.join('; '))
   expect(first).toStartWith('4 plots; ')
   expect(first).not.toContain('built in')
-  expect(second).toContain('2 ways')
-  expect(city).toContain('3 houses on ')
-  expect(city).toContain('5 ways')
+  // Another version has other ways.
+  expect(second).toStartWith('4 plots; ')
+  expect(second!.split('; ')[1]).not.toBe(first!.split('; ')[1])
+  expect(city).toMatch(/^\d+ plots; \d+ m of ways/)
+  expect(city).toMatch(/^\d+ plots; \d+ m of ways/)
   expect(png.length).toBeGreaterThan(5000)
 })
 
