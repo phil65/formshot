@@ -4,7 +4,7 @@
 
 - formfolk 0.12 comes with formshot: people `jog`, `run` and `sprint` (`--order 'go: {to: [0, 0, 20], gait: sprint}'`; `run` is
   faster than it was, the old one is `jog`), hands have a thumb and fingers that close, and `--shading toon` draws them with
-  flat paint and an ink line. formhouse 0.25 comes with it, too.
+  flat paint and an ink line. formhouse 0.28 comes with it, too: parts that repeat, wheels, cloth, and grass with blades around a camera near it.
 - `--over sheet.png` (`over` in a request and in the MCP tool) lays each picture over a drawing: both figures are found before
   their backgrounds and brought to one scale and place; what only the drawing has is cyan, what only the picture has red, and
   the answer says how far the figures agree. A part of a sheet: `sheet.png@left,top,right,bottom`. An earlier picture of the
