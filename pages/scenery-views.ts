@@ -217,7 +217,7 @@ function onSquare(grown: Grown, high = EYE): Lookout {
   }
 }
 
-/** In a net of streets, not one that goes out of a village: with formhouse 0.29. */
+/** In a net of streets, not one that goes out of a village. */
 const isStreet = (way: Way) => 'is' in way
 
 /** On a way, looking along it towards the square: at so many metres, else where its houses end. */

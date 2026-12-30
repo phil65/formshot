@@ -6,7 +6,7 @@
       "name": "formshot",
       "dependencies": {
         "formfolk": "^0.12.0",
-        "formhouse": "^0.28.0",
+        "formhouse": "^0.29.0",
         "mediabunny": "^1.66.8",
         "playwright-core": "^1.66.1",
         "three": "^0.188.0",
@@ -45,7 +45,7 @@
 
     "formfolk": ["formfolk@0.12.0", "", { "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-d06iZYOFEWZzEL/uX47lj0dw8IZ0Bra/3KsXsYE0wNn1lZvkUkpFyia2Az3kZeyRCVVr/hOG+bRXKg6l4zHPUg=="],
 
-    "formhouse": ["formhouse@0.28.0", "", { "dependencies": { "psychoscript": "^0.22.0" }, "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-8/s4yNmscdVXYfjUHoPHLPTwzAXtPMjgUgLTt6h8UamRhTClve+xVNRyiuVs8t081SJbzpI2mCEfmhvUpRNqWQ=="],
+    "formhouse": ["formhouse@0.29.0", "", { "dependencies": { "psychoscript": "^0.22.0" }, "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-f8KbbNbs+a4Y2WLr259DmjmH1coaVmS9D0qsvCb3gmxa6IfBgTb/yzVv6NO0qQc1dkmpvz9sHMhMAHsXbk23nw=="],
 
     "mediabunny": ["mediabunny@1.66.8", "", { "dependencies": { "@types/dom-mediacapture-transform": "^0.1.11", "@types/dom-webcodecs": "0.1.13" } }, "sha512-/1FZuI/nWLOxvDSNTyTh5dYaVenQvAzfBm3c+jkVCiaPeuR1rSoEKS5plM8l8cJxp2TLD3BhNNtYVp4lHkh4Og=="],
 

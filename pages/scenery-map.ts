@@ -13,7 +13,7 @@ export interface Before {
   ways: { line: P2[] }[]
   plots: Box[]
 }
-/** What a layout of formhouse 0.29 keeps free. */
+/** What a layout keeps free. */
 interface Reserved {
   open: { is: string; outline: P2[] }[]
   sites?: (Box & { is: string })[]

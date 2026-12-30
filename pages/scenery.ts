@@ -3,11 +3,11 @@
  * above all, and it is seen as a map, from above, or from where somebody stands in it.
  */
 import type { FileContent } from 'formhouse'
-import * as formhouse from 'formhouse/scenery'
 import {
   describeScenery,
   type Grown,
-  type Growth,
+  measureLayout,
+  measureLine,
   growScenery,
   type Scenery,
   SceneryMemory,
@@ -31,13 +31,6 @@ interface Version {
   seconds: number
   warnings: string[]
 }
-/** What formhouse has since 0.29: without it all of a place grows for a layout, and there are no numbers. */
-type Newer = Partial<{
-  measureLayout(grown: Grown, ids: Set<string>): unknown
-  measureLine(measures: unknown): string
-}>
-const { measureLayout, measureLine } = formhouse as Newer
-
 const isRecord = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 /** The file with what a row says otherwise: `options` and the like field by field, and `null` takes something away. */
@@ -99,10 +92,9 @@ class Places {
         const file = (await this.host.file(name)) ?? (await this.host.file(`${name}.style.ts`))
         return file ? new TextDecoder().decode(file) : undefined
       },
-      ...(isPlan && { only: 'layout' }),
+      ...(isPlan && { only: 'layout' as const }),
     }
-    const growth: Growth & { used?: string[] } = await growScenery(scenery as unknown as Scenery, options)
-    const { grown, problems, style, used } = growth
+    const { grown, problems, style, used } = await growScenery(scenery as unknown as Scenery, options)
     const lines = [...problems.map(({ message }) => message), ...styleLines(style)]
     if (!grown)
       throw new Error(`The scenery has errors and is not drawn:\n${lines.map((line) => `- ${line}`).join('\n')}`)
@@ -125,8 +117,7 @@ class Places {
     // Said once for each version: how it is laid out, and what it took to build it.
     const isFirst = JSON.stringify(frame.all.find((one) => this.#keyOf(one) === key)) === JSON.stringify(look)
     const says: string[] = []
-    if (isFirst && measureLayout && measureLine) says.push(measureLine(measureLayout(grown, used)))
-    else if (isFirst) says.push(`${used.size} houses on ${grown.plots.length} plots, ${grown.ways.length} ways`)
+    if (isFirst) says.push(measureLine(measureLayout(grown, used)))
     let picture: HTMLCanvasElement
     if (isFlat) {
       const { width, height } = frame
