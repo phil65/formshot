@@ -3,7 +3,7 @@
  * sandbox, as it does for a house that names one.
  */
 import * as formhouse from 'formhouse'
-import { buildObject, finishPainting, MaterialLibrary } from 'formhouse/three'
+import { buildObject, type DoorLeaf, finishPainting, leavesIn, MaterialLibrary } from 'formhouse/three'
 import {
   Box3,
   type Camera,
@@ -34,7 +34,7 @@ const VIEWS: Record<string, View> = {
   'three-quarter': { turn: 35, up: 22 },
 }
 const SHEET = ['front', 'right', 'three-quarter']
-const FIELDS = ['view', 'options', 'seed', 'look', 'grey', 'high']
+const FIELDS = ['view', 'options', 'seed', 'look', 'grey', 'high', 'open']
 const PAPER = '#eef0f1'
 const GREY = '#b9b9b9'
 /** The same in every part: what is left to see is the form. */
@@ -57,9 +57,14 @@ interface Way {
   look?: string | formhouse.Look
   high?: number
   grey: boolean
+  open?: Open
 }
+/** All that opens on it, or how far; or only these; or each so far (0 shut, 1 wide open). */
+type Open = boolean | number | string[] | Record<string, number>
 interface Made {
   check: Check
+  /** What opens on it. */
+  leaves: string[]
   group: Group
   box: Box3
 }
@@ -73,7 +78,7 @@ export const build: Build = async (input, host) => {
       'A piece by itself needs formhouse 0.11 or newer: update the one in the folder that `lib` (--lib) names, or leave that out.',
     )
   const workshop = new Workshop(text, host)
-  const { check } = await workshop.make(wayOf({}, host))
+  const { check, leaves } = await workshop.make(wayOf({}, host))
   workshop.usual = check
   const { schema } = await formhouse.propOptions(text)
   return {
@@ -84,6 +89,7 @@ export const build: Build = async (input, host) => {
       `${check.name ?? 'The piece'}: ${sizeOf(check)}`,
       ...(check.lift === undefined ? [] : [`hangs ${metres(check.lift)} above the floor`]),
       ...(check.puts?.length ? [`on it: ${check.puts.join(', ')}`] : []),
+      ...(leaves.length ? [`opens: ${leaves.join(', ')}`] : []),
       optionsText(schema?.properties ?? {}),
     ],
     warnings: warningsOf(check),
@@ -99,7 +105,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 function wayOf(look: Look, host: Host): Way {
   const strange = Object.keys(look).find((key) => !FIELDS.includes(key))
   if (strange) throw new Error(`A picture of a piece has no "${strange}". There are: ${FIELDS.join(', ')}.`)
-  const { options = {}, seed, look: colours, grey = false, high } = look
+  const { options = {}, seed, look: colours, grey = false, high, open } = look
   const right = (is: boolean, like: string, got: unknown) => {
     if (!is) throw new Error(`${like}, not ${JSON.stringify(got)}.`)
   }
@@ -107,6 +113,11 @@ function wayOf(look: Look, host: Host): Way {
   right(['undefined', 'number', 'string'].includes(typeof seed), 'seed is a whole number or a text', seed)
   right(typeof grey === 'boolean', 'grey is true or false', grey)
   right(high === undefined || (typeof high === 'number' && high > 0), 'high is the height of the room in metres', high)
+  right(
+    open === undefined || isOpen(open),
+    'open is true, how far from 0 to 1, names like ["left door"], or each so far, like {"left door": 0.5}',
+    open,
+  )
   right(
     colours === undefined || typeof colours === 'string' || isRecord(colours),
     'look has values, like {wood: "#86512f"}, or is the name of a file, like "oak.look.json"',
@@ -118,6 +129,26 @@ function wayOf(look: Look, host: Host): Way {
     ...(colours !== undefined && { look: lookOf(colours as string | Record<string, unknown>) }),
     ...(high !== undefined && { high: high as number }),
     grey: grey as boolean,
+    ...(open !== undefined && open !== false && { open: open as Open }),
+  }
+}
+
+const isShare = (value: unknown) => typeof value === 'number' && value >= 0 && value <= 1
+const isOpen = (value: unknown) =>
+  typeof value === 'boolean' ||
+  isShare(value) ||
+  (Array.isArray(value) && value.every((name) => typeof name === 'string')) ||
+  (isRecord(value) && Object.values(value).every(isShare))
+
+function openUp(leaves: DoorLeaf[], open: Open): void {
+  const names = leaves.map(({ name }) => name!)
+  if (!names.length) throw new Error('Nothing on the piece opens: no part of it has a joint.')
+  const wanted = Array.isArray(open) ? open : typeof open === 'object' ? Object.keys(open) : names
+  const strange = wanted.find((name) => !names.includes(name))
+  if (strange !== undefined) throw new Error(`"${strange}" is nothing that opens on the piece: ${names.join(', ')}.`)
+  for (const leaf of leaves) {
+    if (!wanted.includes(leaf.name!)) continue
+    leaf.open(typeof open === 'number' ? open : isRecord(open) ? (open[leaf.name!] as number) : 1)
   }
 }
 
@@ -209,7 +240,7 @@ class Workshop {
   }
 
   async #build(way: Way): Promise<Made> {
-    const { grey, look, ...rest } = way
+    const { grey, look, open, ...rest } = way
     // formhouse would only warn, and draw it without.
     if (typeof look === 'string' && !(await this.host.file(look)))
       throw new Error(`There is no file "${look}" for the look: its name is relative to the piece.`)
@@ -220,8 +251,10 @@ class Workshop {
     const thing = { id: 'piece', type: 'custom', parts, position: [0, 0] as [number, number], rotation: 0 }
     const group = buildObject(thing, this.#materials, this.#house.scene)
     await this.#materials.loaded()
+    const leaves = leavesIn(group)
+    if (open !== undefined) openUp(leaves, open)
     group.updateMatrixWorld(true)
-    return { check, group, box: new Box3().setFromObject(group, true) }
+    return { check, leaves: leaves.map(({ name }) => name!), group, box: new Box3().setFromObject(group, true) }
   }
 
   async look(look: Look, frame: Frame): Promise<Taken> {

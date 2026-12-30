@@ -169,7 +169,7 @@ An agent that wrote six pieces for formhouse had to write a page for front and s
   lit as the front. The lamps are set for somebody of two metres, so the largest piece of a sheet is scaled to that. Colours are close to
   those in a house but not the same: a house has a sky and tone mapping.
 - **Grey** changes the surfaces of the parts, not the materials: textures, glow and glass go, too.
-- **Next** (needed on 2026-12-30 by an agent that wrote a dresser and a wardrobe, the most costly first): doors and drawers open (`open`); a light from the side or
+- **Next** (needed on 2026-12-30 by an agent that wrote a dresser and a wardrobe; their doors open since then, `open`): a light from the side or
   drawn edges for the straight views in grey, where slats and joints of drawers all but vanish; several pieces on one sheet to compare them.
 - **Later, when somebody needs it**: `changes`.
 

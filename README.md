@@ -79,6 +79,7 @@ formshot chair.prop.ts --view front,right,back,left,above,three-quarter --wrap 3
 formshot chair.prop.ts --row '{options: {width: 0.4}}' --row '{options: {width: 0.6}}'      # both ends of an option
 formshot shelf.prop.ts --view front --row '{seed: 1}' --row '{seed: 2}' --row '{seed: 3}' --across
 formshot chair.prop.ts --row '{look: {wood: "#86512f"}}' --row '{look: oak.look.json}' --row '{grey: true}'
+formshot wardrobe.prop.ts --row '{}' --row '{open: true}'            # shut, and all its doors open
 ```
 
 ```
@@ -90,7 +91,8 @@ options: height 1.4 to 2.1 by 0.05 (1.8), reach 0.4 to 1.3 by 0.05 (0.8), …, w
 - All views but `three-quarter` are straight on and without perspective, and everything on a sheet has one scale: what looks larger is
   larger. Below the line is the floor. `left` and `right` are those of somebody who stands before it.
 - A row may set `options`, `seed`, `look` (its values, a whole look, or the name of a file), `grey: true` (every part in one grey, to
-  judge the form) and `high`, the height of the room. Where its size is another one the facts say so, and what is wrong only there.
+  judge the form), `high`, the height of the room, and `open`: `true` for all doors, drawers and lids, `0.5` for half, `["left door"]` for
+  these, or `{"left door": 0.5}`. The facts name what opens. Where its size is another one the facts say so, and what is wrong only there.
 - Errors and warnings are those of formhouse's `checkProp`, with their lines. A piece with an error is not drawn.
 - What it puts on itself, and a look, are read from its folder, or from `--root`.
 - Whoever works on formhouse itself builds it (`bun run build`) and names the checkout: `--lib ~/dev/formhouse`. It has to be 0.11 or newer.

@@ -113,6 +113,34 @@ test('a row has its options, its seed, its look and no colour', async () => {
   expect(facts.pictures.map(({ label }) => label)).toEqual(['seed 1', 'seed 2'])
 })
 
+test('its doors and drawers open, and the facts name them', async () => {
+  const chest = file(
+    'chest.prop.ts',
+    `export default () => ({ name: 'Chest', parts: [
+  part('body', { shape: 'box', size: [1, 0.4, 0.5], surface: '#ffffff' }),
+  part('drawer', { shape: 'box', size: [0.9, 0.02, 0.2], at: [0, -0.21, 0.2], surface: '#ff0000', joint: { name: 'drawer', by: [0, -0.3, 0] } }),
+  part('lid', { shape: 'box', size: [1, 0.4, 0.02], at: [0, 0, 0.5], surface: '#ffffff', joint: { name: 'lid', at: [0, 0.2, 0.5], axis: 'x', turn: -90 } }),
+] })`,
+  )
+  const { facts } = await draw({ what: chest, views: ['right'] })
+  expect(facts.scene).toContain('opens: drawer, lid')
+  const drawn = async (open: unknown) => {
+    const row = open === undefined ? {} : { open: open as boolean }
+    const { png } = await draw({ what: chest, views: ['right'], rows: [row], labels: false })
+    return Buffer.from(png).toString('base64')
+  }
+  const [none, shut, half, wide, ...same] = await Promise.all(
+    [undefined, { drawer: 0 }, { drawer: 0.5 }, true, 1, ['drawer', 'lid'], { lid: 1, drawer: 1 }].map(drawn),
+  )
+  expect(shut).toBe(none!)
+  expect(new Set([shut, half, wide]).size).toBe(3)
+  expect(same).toEqual([wide!, wide!, wide!])
+  const wrong = (open: unknown, what = chest) => expect(draw({ what, rows: [{ open: open as boolean }] })).rejects
+  await wrong(['door']).toThrow('"door" is nothing that opens on the piece: drawer, lid.')
+  await wrong(2).toThrow('open is true, how far from 0 to 1')
+  await wrong(true, block).toThrow('Nothing on the piece opens')
+})
+
 test('says what is wrong with a row, a view or the file, with the line', async () => {
   const wrong = (request: object) => expect(draw({ what: block, ...request })).rejects
   await wrong({ rows: [{ options: { widht: 2 } }] }).toThrow('did you mean "width"')

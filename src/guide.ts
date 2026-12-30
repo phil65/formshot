@@ -8,8 +8,8 @@ face-above, bust, hand, feet.`
 
 export const PIECE_GUIDE = `A piece of furniture (chair.prop.ts, a program for formhouse) stands alone on plain ground. Views: front, back, left, right, above
 (all straight on and at one scale), three-quarter; default: a sheet of front, right, three-quarter. Rows: options ({width: 1.2}), seed,
-look (its values {wood: "#86512f"}, or a file), grey: true for the form alone. The facts have its size, parts, options with their
-ranges, and errors and warnings with their lines.`
+look (its values {wood: "#86512f"}, or a file), grey: true for the form alone, open: true for its doors and drawers
+(or 0.5, ["left door"], {"left door": 0.5}). The facts have its size, parts, what opens, options with their ranges, and errors and warnings with their lines.`
 
 export const ROWS_GUIDE = `Rows for people: pose (a, stand, arms-up, squat, sit, stride, twist), mood (calm, smile, laugh, angry, sad, surprised, asleep,
 disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat, toon), or orders with at: what they do from second 0 on, and the

@@ -6,6 +6,8 @@
   a corner, or `--view front,back,left,right,above,three-quarter`, straight on, without perspective and at one scale. Rows set `options`,
   `seed`, a `look` or `grey: true`. The facts have its size, its parts, its options with their ranges and what formhouse's `checkProp` finds,
   with the lines. Such a file was run as a page of code before, which it isn't.
+- A row of a piece may say what stands open: `open: true` for all doors, drawers and lids, `0.5` for half, names, or each so far. The facts
+  name what opens.
 - A page entry of your own can say which `views` are shown when nobody asks for any.
 - A row that switches something on is called by its name (`grey`, not `true`).
 - `{focus: sofa, alone: true, from: east}` is one picture from the east. `from` was ignored without a word; without it, it is the
