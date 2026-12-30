@@ -22,7 +22,7 @@ test('a map of each version, all grown and none built', async () => {
   // Many of them: only their numbers.
   expect(facts.pictures[0]!.says.join('\n')).not.toContain('Mill Lane (mill-lane)')
   const [first, second, city] = facts.pictures.map(({ says }) => says.join('; '))
-  expect(first).toStartWith('4 houses on ')
+  expect(first).toStartWith('4 plots; ')
   expect(first).not.toContain('built in')
   expect(second).toContain('2 ways')
   expect(city).toContain('3 houses on ')
