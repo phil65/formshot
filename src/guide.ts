@@ -17,7 +17,7 @@ at each front), above (default, from its best side), a side (south-east), square
 there; with a side from above it: way-1@south; a way at so many metres: way-1:40. Or an object with focus (an id or [east, north] in metres) and wide (metres to be seen) for
 layout, map and above, from (a side) for above, eyes and focus and high (metres above the ground) for a place to stand, ids: true for the
 flat ones, time: evening or night for the others: {view: layout, focus: square, wide: 80, ids: true}, {focus: [20, -35], from: west, wide: 60},
-{eyes: way-1, focus: square, high: 12}. before: before.json draws in magenta what bun scripts/layouts.ts --keep of formhouse wrote. Rows: any
+{eyes: way-1, focus: square, high: 12}. {focus: fountain, alone: true} is a thing by itself, from its front right, or from a side. before: before.json draws in magenta what bun scripts/layouts.ts --keep of formhouse wrote. Rows: any
 field of the file, {seed: 3}, {style: timber, options: {...}}; null takes one away. A sheet of seeds: rows [{seed: 1}, ...], across, wrap: 5,
 400 x 400. The facts have numbers for each layout, and all ids when there is one place.`
 
@@ -68,6 +68,7 @@ furniture or a scenery (formhouse), one or several people (formfolk), an SVG or 
   --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout; formmotion too.
                       A checkout needs no build: its sources are taken as they are
   --root FOLDER       files are read from the input's own folder only; this allows a wider one (for ../logo.svg)
+  --root-as /files    what the files call that folder: a name in them like /files/logo.svg is looked up there
   --software          without the graphics card: slower, the same picture on every run
   --no-daemon         draw in this process, in a browser for this picture only
   --clip 0..3         a video of these seconds: people with --order, a film, an SVG or a page that moves; -o walk.mp4 (H.264) or

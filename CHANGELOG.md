@@ -7,6 +7,9 @@
   with `time: evening` or `night` as well. `layout` has streets and plots alone, without growing a house, and with `before` what they were
   before a change; `mill-lane:40` looks along a way from its 40th metre. Rows are other versions, `--row '{seed: 2}'`: ten villages as maps take 2 to 3 seconds. The facts have what
   formhouse says of the place, its warnings, and for each version houses, plots, seconds and triangles.
+- `{focus: fountain, alone: true}` draws something that stands outside in a scenery by itself.
+- `--root-as /files` (`rootAs`): what the files themselves call the root, for those of a workspace like contexter's.
+- A project can take formshot from GitHub: Bun runs its sources, nothing has to be built.
 - The facts as text name the graphics card and the browser only when there was no card.
 - `--lib` (`lib`) with a checkout takes its sources, `src/x.ts` for `dist/x.js`: it needs no build any more, and no picture shows
   what the code was before the last change.

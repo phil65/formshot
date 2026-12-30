@@ -52,7 +52,8 @@ Several with commas are the columns of one sheet. Words, or objects in braces.
 | `{view: ground, lines: true}` | with the cables and pipes in the walls |
 
 Files a house names (pictures, props) are read from its folder and nowhere else. When it names one outside (`../logo.svg`),
-`--root ..` allows a wider folder that has both. The same goes for a page.
+`--root ..` allows a wider folder that has both. The same goes for a page. Files of a workspace that calls its
+folder `/files` name others like that: `--root . --root-as /files`.
 
 **Person**: `front` (default), `side`, `back`, `three-quarter`, `above`, `face`, `face-side`, `face-three-quarter`,
 `face-back`, `face-above`, `bust`, `hand`, `feet`. Whole bodies on one sheet are drawn at one scale.
@@ -94,6 +95,7 @@ formshot old.scenery.yaml --view map --row '{seed: 1}' --row '{seed: 2}' --row '
 - `above` shows all of it from its best side, `south-east` from there. `square`, `mill-lane`, `mill-lane-l3` look as somebody who stands
   there, `mill-lane@south` from above, `mill-lane:40` looks along it from its 40th metre. `{focus: [20, -35], wide: 60, from: west}` and `{eyes: [0, 0], focus: mill-lane, high: 12}` take points,
   east and north in metres. `time: evening` or `night` lights the windows.
+- `{focus: fountain, alone: true}` is something that stands outside by itself, from its front right, or `from` a side.
 - **A row is another version**: any field of the file. `null` takes one away; a `city` takes the place of the `village`.
 - The facts say what formhouse says of the place, and of each version how many houses and plots it has and what it cost.
 

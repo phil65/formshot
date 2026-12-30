@@ -57,6 +57,8 @@ export interface Request {
   lib?: string
   /** The folder a page may read files from, when the input's own (the working folder for a text) is too narrow. */
   root?: string
+  /** What the files themselves call that folder, `/files`: a name in them that begins so is looked up there. */
+  rootAs?: string
   /** Without the graphics card: slower, and the same picture on every run. */
   software?: boolean
   /** Seconds one job may take. Default 60, for a clip and one more for each frame, or ten for a film in software. */
@@ -76,6 +78,7 @@ export interface Job {
   /** What the names of files in the input are relative to, and the folder nothing is read outside of; real paths. */
   folder: string
   root: string
+  rootAs?: string
   options: Record<string, unknown>
   views: Look[]
   rows: Look[]

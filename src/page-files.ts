@@ -4,7 +4,7 @@
  */
 import { realpathSync, statSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { BrowserContext, Frame, Route } from 'playwright-core'
 import { type Bundle, FILM, filmScript } from './bundle.js'
 import { isIn } from './root-of.js'
@@ -41,6 +41,8 @@ export interface Place {
   folder: string
   /** Nothing outside is read; the caller sets it, a page can't. A real path. */
   root: string
+  /** What the files call the root: `/files`. */
+  rootAs?: string
 }
 
 export class PageFiles {
@@ -101,7 +103,8 @@ export class PageFiles {
 
   /** `asked`: by its name, by a page that takes "there is none" as an answer. */
   async #file(route: Route, name: string, asked: boolean): Promise<void> {
-    const path = resolve(this.place.folder, name)
+    const { folder, root, rootAs } = this.place
+    const path = rootAs && name.startsWith(`${rootAs}/`) ? join(root, name.slice(rootAs.length)) : resolve(folder, name)
     if (!isIn(this.place.root, path)) return this.#outside(route, name)
     this.read.set(path, stampOf(path))
     const found = statSync(path, { throwIfNoEntry: false })

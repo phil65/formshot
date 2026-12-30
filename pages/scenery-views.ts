@@ -17,7 +17,7 @@ export type Time = 'day' | 'evening' | 'night'
 
 /** What is asked for of a picture; all else in a look is what is different in the place. */
 export interface Wanted {
-  view: 'map' | 'layout' | 'above' | 'inside'
+  view: 'map' | 'layout' | 'above' | 'inside' | 'alone'
   from?: string | undefined
   /** An id, or a point. */
   focus?: string | P2 | undefined
@@ -32,7 +32,7 @@ export interface Wanted {
   before?: string | undefined
 }
 
-export const VIEW_FIELDS = ['view', 'from', 'focus', 'eyes', 'high', 'wide', 'ids', 'time', 'before']
+export const VIEW_FIELDS = ['view', 'from', 'focus', 'eyes', 'high', 'wide', 'ids', 'time', 'before', 'alone']
 const SIDES: Record<string, P2> = {
   south: [0, -1],
   'south-west': [-Math.SQRT1_2, -Math.SQRT1_2],
@@ -44,7 +44,7 @@ const SIDES: Record<string, P2> = {
   north: [0, 1],
 }
 const TIMES = ['day', 'evening', 'night']
-const HOW = `A view of a scenery is "map", "layout", "above", a side to look from (${Object.keys(SIDES).join(', ')}), "square", the id of a way, a plot or a thing, one of these from a side ("way-1@south"), a way at so many metres ("way-1:40"), or an object {view, focus, from, wide, eyes, high, ids, time, before}.`
+const HOW = `A view of a scenery is "map", "layout", "above", a side to look from (${Object.keys(SIDES).join(', ')}), "square", the id of a way, a plot or a thing, one of these from a side ("way-1@south"), a way at so many metres ("way-1:40"), or an object {view, focus, from, wide, eyes, high, ids, time, before, alone}.`
 
 /** The height of a person's eyes. */
 const EYE = 1.8
@@ -88,6 +88,7 @@ export function wantedOf(look: Look): Wanted {
   const [, what = '', at] = /^(.*?)(?::(\d+(?:\.\d+)?))?$/.exec(spotted)!
   const name = what.toLowerCase()
   const given = { ...wanted, from: side(from) ?? wanted.from, metres: at === undefined ? undefined : Number(at) }
+  if (look.alone === true) return { ...given, view: 'alone', focus: given.focus ?? what }
   // So many metres of what, if nobody says it: of the middle.
   const near = { ...given, focus: given.focus ?? (given.wide === undefined ? undefined : ([0, 0] as P2)) }
   if (name === 'map' || name === 'layout') return { ...near, view: name }
@@ -95,6 +96,20 @@ export function wantedOf(look: Look): Wanted {
   if (['', 'above', 'outside'].includes(name)) return { ...near, view: 'above' }
   if (name in SIDES) return { ...near, view: 'above', from: name }
   return { ...given, view: given.from || given.wide ? 'above' : 'inside', focus: given.focus ?? what }
+}
+
+/** What stands outside, by its id, and how far around it one stands: 0 before its front, which is in the south. */
+export function thingIn(grown: Grown, { focus, from }: Wanted) {
+  const { things = [], pieces = {} } = grown.outside ?? {}
+  const thing = things.find(({ id }) => id === focus)
+  if (!thing) {
+    const near = closest(String(focus), things.map(({ id }) => id)) // prettier-ignore
+    throw new Error(
+      `Only something that stands outside can be alone in the picture, like {focus: ${things[0]?.id ?? 'fountain'}, alone: true}, and "${String(focus)}" does not${near.length ? `; did you mean ${near.join(' or ')}?` : '.'}`,
+    )
+  }
+  const [east, north] = from ? SIDES[from]! : [1, -1.4]
+  return { piece: pieces[thing.piece]!, turn: (Math.atan2(east, -north) * 180) / Math.PI }
 }
 
 /** Where something is, by its id. */

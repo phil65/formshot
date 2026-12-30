@@ -40,6 +40,14 @@ test('the place itself, from above and from within', async () => {
   expect(facts.console).toEqual([])
 })
 
+test('something that stands outside, by itself', async () => {
+  const what = { style: 'fachwerk', village: { houses: 3 }, trees: 0, outside: { square: 'fountain' } }
+  const view = { focus: 'fountain', alone: true }
+  const { facts } = await draw({ what, views: [view, { ...view, from: 'north' }] })
+  expect(facts.pictures[0]!.says.join()).toContain('by itself')
+  await expect(draw({ what, views: [{ focus: 'fontain', alone: true }] })).rejects.toThrow('did you mean fountain')
+})
+
 test('says what there is instead', async () => {
   await expect(draw({ what: hamlet, views: ['mil-lane'] })).rejects.toThrow('did you mean mill-lane')
   await expect(draw({ what: hamlet, rows: [{ sed: 3 }] })).rejects.toThrow('no field is called "sed"')

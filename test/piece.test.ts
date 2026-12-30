@@ -175,6 +175,15 @@ test('what it puts on itself is read from its folder, or from the root', async (
   expect(facts.scene[0]).toContain('2 parts')
 })
 
+test('a workspace calls its folder by a name of its own', async () => {
+  writeFileSync(join(root, 'red.look.json'), JSON.stringify({ values: { wood: '#ff0000' } }))
+  const rows = [{ look: '/files/red.look.json' }]
+  await expect(draw({ what: block, root, rows })).rejects.toThrow(/outside|no file/)
+  expect((await draw({ what: block, root, rootAs: '/files/', rows })).facts.warnings).toEqual([])
+  const out = [{ look: '/files/../../red.look.json' }]
+  await expect(draw({ what: block, root, rootAs: '/files', rows: out })).rejects.toThrow(/outside|no file/)
+})
+
 test('the formhouse of a project draws it, and one that is too old says so', async () => {
   const project = join(root, 'project')
   const theirs = join(project, 'node_modules/formhouse')

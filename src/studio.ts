@@ -343,10 +343,10 @@ function clipNotes({ clip, width, height }: Job, { format }: Film, end: End | un
 
 /** Different inputs never share a page. The size counts where the page itself may ask for it. */
 function keyOf(job: Job, bundle: Bundle): string {
-  const { software, input, options, folder, root, own, width, height } = job
+  const { software, input, options, folder, root, rootAs, own, width, height } = job
   const size = own ? null : [width, height]
   return new Bun.CryptoHasher('sha256')
-    .update(JSON.stringify([bundle.hash, software, folder, root, size, options, input ?? null]))
+    .update(JSON.stringify([bundle.hash, software, folder, root, rootAs, size, options, input ?? null]))
     .digest('hex')
 }
 

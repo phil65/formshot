@@ -16,7 +16,8 @@ import {
 import type { Build, Frame, Host, Look, Taken } from '../src/contract.js'
 import { type Before, drawMap, type Extent, extentOf } from './scenery-map.js'
 import { PlaceStage } from './scenery-stage.js'
-import { lookoutOf, placeIn, VIEW_FIELDS, wantedOf } from './scenery-views.js'
+import { ThingStage } from './scenery-thing.js'
+import { lookoutOf, placeIn, thingIn, VIEW_FIELDS, wantedOf } from './scenery-views.js'
 
 /** So many versions stay grown for the next look, or all of a larger sheet. */
 const KEPT = 24
@@ -58,6 +59,7 @@ class Places {
   #memory = new SceneryMemory()
   /** Only there once somebody wants more than a map. */
   #stage: PlaceStage | undefined
+  #things: ThingStage | undefined
 
   constructor(
     private readonly file: Data,
@@ -109,6 +111,15 @@ class Places {
   async look(look: Look, frame: Frame): Promise<Taken> {
     const wanted = wantedOf(look)
     const { grown, used, seconds, warnings } = await this.version(look)
+    if (wanted.view === 'alone') {
+      const { piece, turn } = thingIn(grown, wanted)
+      this.#things ??= new ThingStage()
+      const picture = await this.#things.draw(piece.parts, turn, frame)
+      return {
+        picture,
+        says: [...(piece.name ? [`${piece.name}, by itself`] : []), ...warnings.map((line) => `WARNING ${line}`)],
+      }
+    }
     const place = placeIn(grown, wanted)
     const key = this.#keyOf(look)
     const isFlat = wanted.view !== 'above' && wanted.view !== 'inside'

@@ -133,6 +133,10 @@ ${FILM_GUIDE}`,
         description:
           "Files are read from the input's own folder only (for a text: the working folder); this allows a wider one that has it in it.",
       },
+      rootAs: {
+        ...words,
+        description: 'What the files call that folder, like /files: names in them that begin so are looked up there.',
+      },
       software: { type: 'boolean', description: 'Without the graphics card: slower, the same picture on every run.' },
       timeout: number(
         'Seconds it may take. Default 60, and for a clip one more for each frame, or ten for a film in software.',

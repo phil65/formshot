@@ -21,6 +21,7 @@ const OPTIONS = {
   film: WORD,
   lib: WORD,
   root: WORD,
+  'root-as': WORD,
   software: YES,
   daemon: YES,
   background: WORD,
@@ -148,6 +149,7 @@ export function readWords(args: string[]): Command {
     ...(wrap !== undefined ? { wrap: number(wrap, 'wrap') } : moving && { wrap: at.length }),
     ...(values.lib !== undefined && { lib: values.lib }),
     ...(values.root !== undefined && { root: values.root }),
+    ...(values['root-as'] !== undefined && { rootAs: values['root-as'] }),
     ...(values.software && { software: true }),
     ...(timeout !== undefined && { timeout: number(timeout, 'timeout') }),
   })
