@@ -11,12 +11,15 @@ export const PIECE_GUIDE = `A piece of furniture (chair.prop.ts, a program for f
 look (its values {wood: "#86512f"}, or a file), grey: true for the form alone, open: true for its doors and drawers
 (or 0.5, ["left door"], {"left door": 0.5}). The facts have its size, parts, what opens, options with their ranges, and errors and warnings with their lines.`
 
-export const SCENERY_GUIDE = `A scenery (x.scenery.yaml, a village or a city that formhouse grows from a few lines). Views: map (its plan, north up: ways, plots,
-houses with a red line at their front, heights; no 3D, so the cheapest look at a layout), above (default, from its best side), a side to look
-from (south-east), square, the id of a way, plot, thing or bridge: as if one stood there; with a side from above it: way-1@south. Or an
-object: {view: map, focus: square, wide: 80, ids: true}, {focus: [20, -35], from: west, wide: 60}, {eyes: way-1, focus: square,
-high: 12}, {time: evening} (or night). Points are [east, north] in metres. Rows: any field of the file, {seed: 3}, {style: timber,
-options: {...}}; null takes one away. For a sheet of seeds: rows [{seed: 1}, ...], across, wrap: 5, 400 x 400. The facts name the ids.`
+export const SCENERY_GUIDE = `A scenery (x.scenery.yaml, a village or a city that formhouse grows from a few lines). Views: layout (streets, their ends and plots
+alone, north up: grows in a moment, for work on how places are laid out), map (the plan with houses, trees and heights; both have a blue line
+at each front), above (default, from its best side), a side (south-east), square, the id of a way, plot, thing or bridge: as if one stood
+there; with a side from above it: way-1@south. Or an object with focus (an id or [east, north] in metres) and wide (metres to be seen) for
+layout, map and above, from (a side) for above, eyes and focus and high (metres above the ground) for a place to stand, ids: true for the
+flat ones, time: evening or night for the others: {view: layout, focus: square, wide: 80, ids: true}, {focus: [20, -35], from: west, wide: 60},
+{eyes: way-1, focus: square, high: 12}. before: before.json draws in magenta what bun scripts/layouts.ts --keep of formhouse wrote. Rows: any
+field of the file, {seed: 3}, {style: timber, options: {...}}; null takes one away. A sheet of seeds: rows [{seed: 1}, ...], across, wrap: 5,
+400 x 400. The facts have numbers for each layout, and all ids when there is one place.`
 
 export const ROWS_GUIDE = `Rows for people: pose (a, stand, arms-up, squat, sit, stride, twist), mood (calm, smile, laugh, angry, sad, surprised, asleep,
 disgusted), shapes ({jaw_drop: 0.6}), shading (smooth, flat, toon), or orders with at: what they do from second 0 on, and the

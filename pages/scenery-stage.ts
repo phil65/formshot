@@ -41,7 +41,7 @@ export class PlaceStage {
   #skies = new Map<Time, Texture | DataTexture>()
   #materials = new MaterialLibrary()
   #builder = new SceneryBuilder(this.#materials)
-  #built = new Map<string, { place: BuiltScenery; seconds: number }>()
+  #built = new Map<string, BuiltScenery>()
   #shown: { place: BuiltScenery; grown: Grown } | undefined
 
   constructor() {
@@ -55,28 +55,26 @@ export class PlaceStage {
     this.#scene.add(this.#sun, this.#sun.target, this.#fill)
   }
 
-  /** Builds the place unless it is there, and says how many seconds that took. */
-  async show(key: string, grown: Grown, time: Time): Promise<number> {
+  /** Builds the place, and says how many seconds that took; nothing if it was there. */
+  async show(key: string, grown: Grown, time: Time): Promise<number | undefined> {
     assertAlive(this.#renderer.getContext())
-    let one = this.#built.get(key)
-    if (!one) {
-      const began = performance.now()
-      const place = await this.#builder.build(grown)
-      one = { place, seconds: (performance.now() - began) / 1000 }
-    }
+    const began = performance.now()
+    const kept = this.#built.get(key)
+    const place = kept ?? (await this.#builder.build(grown))
+    const seconds = kept ? undefined : (performance.now() - began) / 1000
     this.#built.delete(key)
-    this.#built.set(key, one)
+    this.#built.set(key, place)
     if (this.#shown) this.#scene.remove(this.#shown.place.group)
-    this.#scene.add(one.place.group)
-    this.#shown = { place: one.place, grown }
-    for (const [old, { place }] of this.#built) {
+    this.#scene.add(place.group)
+    this.#shown = { place, grown }
+    for (const [old, other] of this.#built) {
       if (this.#built.size <= KEPT) break
       this.#built.delete(old)
-      place.dispose()
+      other.dispose()
     }
     this.#light(time)
     await this.#materials.loaded()
-    return one.seconds
+    return seconds
   }
 
   #light(time: Time): void {

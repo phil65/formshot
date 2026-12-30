@@ -3,9 +3,18 @@
  * above all, and it is seen as a map, from above, or from where somebody stands in it.
  */
 import type { FileContent } from 'formhouse'
-import { describeScenery, type Grown, growScenery, type Scenery, SceneryMemory, styleLines } from 'formhouse/scenery'
+import * as formhouse from 'formhouse/scenery'
+import {
+  describeScenery,
+  type Grown,
+  type Growth,
+  growScenery,
+  type Scenery,
+  SceneryMemory,
+  styleLines,
+} from 'formhouse/scenery'
 import type { Build, Frame, Host, Look, Taken } from '../src/contract.js'
-import { drawMap, type Extent, extentOf } from './scenery-map.js'
+import { type Before, drawMap, type Extent, extentOf } from './scenery-map.js'
 import { PlaceStage } from './scenery-stage.js'
 import { lookoutOf, placeIn, VIEW_FIELDS, wantedOf } from './scenery-views.js'
 
@@ -17,9 +26,17 @@ const LAYOUTS = ['village', 'city']
 type Data = Record<string, unknown>
 interface Version {
   grown: Grown
+  /** The plots with a house; there is no house yet when only the layout has grown. */
+  used: Set<string>
   seconds: number
   warnings: string[]
 }
+/** What formhouse has since 0.29: without it all of a place grows for a layout, and there are no numbers. */
+type Newer = Partial<{
+  measureLayout(grown: Grown, ids: Set<string>): unknown
+  measureLine(measures: unknown): string
+}>
+const { measureLayout, measureLine } = formhouse as Newer
 
 const isRecord = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -37,17 +54,10 @@ export function versionOf(file: Data, look: Look): Data {
   return mine
 }
 
-const count = (list: unknown[], one: string) => `${list.length} ${one}${list.length === 1 ? '' : 's'}`
-
 export const build: Build = async (input, host) => {
   if (!isRecord(input)) throw new Error('A scenery is an object: {style: fachwerk, village: {houses: 40}}.')
   const places = new Places(input, host)
-  const { grown, warnings } = await places.version({})
-  return {
-    look: (look, frame) => places.look(look, frame),
-    says: describeScenery(grown).split('\n'),
-    warnings,
-  }
+  return { look: (look, frame) => places.look(look, frame) }
 }
 
 class Places {
@@ -61,10 +71,15 @@ class Places {
     private readonly host: Host,
   ) {}
 
+  /** Which version of the place a look shows, and whether only its layout is needed for that. */
+  #keyOf(look: Look): string {
+    const isPlan = wantedOf(look).view === 'layout'
+    return (isPlan ? 'layout ' : '') + keyOf(versionOf(this.file, look))
+  }
+
   version(look: Look): Promise<Version> {
-    const scenery = versionOf(this.file, look)
-    const key = keyOf(scenery)
-    const version = this.#grown.get(key) ?? this.#grow(scenery)
+    const key = this.#keyOf(look)
+    const version = this.#grown.get(key) ?? this.#grow(versionOf(this.file, look), wantedOf(look).view === 'layout')
     this.#grown.delete(key)
     this.#grown.set(key, version)
     version.catch(() => this.#grown.delete(key))
@@ -72,80 +87,109 @@ class Places {
     return version
   }
 
-  async #grow(scenery: Data): Promise<Version> {
+  async #grow(scenery: Data, isPlan: boolean): Promise<Version> {
     const read = async (name: string): Promise<FileContent> =>
       (await this.host.file(name)) ?? new Error(`there is no file "${name}" beside the scenery`)
     const began = performance.now()
-    const { grown, problems, style } = await growScenery(scenery as unknown as Scenery, {
+    const options = {
       read,
       memory: this.#memory,
       // By the name of its file, with or without its ending.
-      styleOf: async (name) => {
+      styleOf: async (name: string) => {
         const file = (await this.host.file(name)) ?? (await this.host.file(`${name}.style.ts`))
         return file ? new TextDecoder().decode(file) : undefined
       },
-    })
+      ...(isPlan && { only: 'layout' }),
+    }
+    const growth: Growth & { used?: string[] } = await growScenery(scenery as unknown as Scenery, options)
+    const { grown, problems, style, used } = growth
     const lines = [...problems.map(({ message }) => message), ...styleLines(style)]
     if (!grown)
       throw new Error(`The scenery has errors and is not drawn:\n${lines.map((line) => `- ${line}`).join('\n')}`)
-    return { grown, seconds: (performance.now() - began) / 1000, warnings: lines }
+    return {
+      grown,
+      used: new Set(used ?? grown.houses.map(({ id }) => id)),
+      seconds: (performance.now() - began) / 1000,
+      warnings: lines,
+    }
   }
 
   async look(look: Look, frame: Frame): Promise<Taken> {
     const wanted = wantedOf(look)
-    const { grown, seconds, warnings } = await this.version(look)
+    const { grown, used, seconds, warnings } = await this.version(look)
     const place = placeIn(grown, wanted)
-    const key = keyOf(versionOf(this.file, look))
-    const isMap = wanted.view === 'map'
-    // Said once for each version, of the map and of the place that is built.
-    const first = frame.all.find(
-      (one) => keyOf(versionOf(this.file, one)) === key && (wantedOf(one).view === 'map') === isMap,
-    )
-    const says = [`${count(grown.houses, 'house')} on ${count(grown.plots, 'plot')}, ${count(grown.ways, 'way')}`]
+    const key = this.#keyOf(look)
+    const isFlat = wanted.view !== 'above' && wanted.view !== 'inside'
+    const keys = frame.all.map((one) => this.#keyOf(one).replace(/^layout /, ''))
+    const mine = keys.filter((one) => one === key.replace(/^layout /, ''))
+    // Said once for each version: how it is laid out, and what it took to build it.
+    const isFirst = JSON.stringify(frame.all.find((one) => this.#keyOf(one) === key)) === JSON.stringify(look)
+    const says: string[] = []
+    if (isFirst && measureLayout && measureLine) says.push(measureLine(measureLayout(grown, used)))
+    else if (isFirst) says.push(`${used.size} houses on ${grown.plots.length} plots, ${grown.ways.length} ways`)
     let picture: HTMLCanvasElement
-    if (isMap) {
+    if (isFlat) {
       const { width, height } = frame
-      picture = drawMap(grown, await this.#extent(look, frame), { width, height, ids: wanted.ids })
-      says.push(`grown in ${seconds.toFixed(2)} s`)
+      const before = await this.#before(wanted.before, grown.seed)
+      const extent = await this.#extent(look, frame)
+      picture = drawMap(grown, extent, {
+        width,
+        height,
+        ids: wanted.ids,
+        used,
+        isPlan: wanted.view === 'layout',
+        before,
+      })
+      if (isFirst) says.push(`grew in ${Math.round(1000 * seconds)} ms`)
     } else {
       this.#stage ??= new PlaceStage()
       const built = await this.#stage.show(key, grown, wanted.time)
-      picture = this.#stage.draw(lookoutOf(grown, wanted, place, frame.width / frame.height), frame)
+      const lookout = lookoutOf(grown, wanted, place, frame.width / frame.height)
+      picture = this.#stage.draw(lookout, frame)
       const { triangles, calls } = this.#stage.drawn
-      says.push(
-        `grown in ${seconds.toFixed(2)} s, built in ${built.toFixed(2)} s`,
-        `${Math.round(triangles / 1000)},000 triangles in ${calls} draw calls`,
-      )
+      if (lookout.from && !wanted.from) says.push(`seen from the ${lookout.from}`)
+      if (built !== undefined)
+        says.push(
+          `grew in ${seconds.toFixed(2)} s, built in ${built.toFixed(2)} s, ${Math.round(triangles / 1000)},000 triangles in ${calls} draw calls`,
+        )
     }
-    // What is wrong with the version of the file itself is said once for all.
-    const own = JSON.stringify(look) === JSON.stringify(first)
-    const usual = (await this.version({})).warnings
-    const news = own ? warnings.filter((line) => !usual.includes(line)).map((line) => `WARNING ${line}`) : []
-    return { picture, says: [...(own ? says : []), ...news] }
+    if (!isFirst) return { picture, says }
+    says.push(...warnings.map((line) => `WARNING ${line}`))
+    // Of one place all there is to know, of many only the numbers. What stands around the houses fills pages: with ids.
+    if (mine.length === keys.length && wanted.view !== 'layout')
+      says.push(...describeScenery(grown).split('\n').filter((line) => wanted.ids || !/^(Outside|Along the ways)/.test(line))) // prettier-ignore
+    return { picture, says }
+  }
+
+  /** What `scripts/layouts.ts --keep` of formhouse has written, by seed. */
+  async #before(name: string | undefined, seed: number): Promise<Before | undefined> {
+    if (name === undefined) return undefined
+    const file = await this.host.file(name)
+    if (!file)
+      throw new Error(
+        `There is no file "${name}" beside the scenery: formhouse's scripts/layouts.ts --keep writes one.`,
+      )
+    return (JSON.parse(new TextDecoder().decode(file)) as Record<string, Before>)[seed]
   }
 
   /** All whole maps of a sheet have one scale, so that two of them can be compared. */
-  async #extent(look: Look, { all }: Frame): Promise<Extent> {
-    const mine = await this.#mapped(look)
-    if (wantedOf(look).focus !== undefined) return mine
-    let half = 0
-    for (const one of all) {
-      const wanted = wantedOf(one)
-      if (wanted.view !== 'map' || wanted.focus !== undefined) continue
-      const { half: other } = await this.#mapped(one)
-      half = Math.max(half, ...other)
-    }
-    const share = half / Math.max(...mine.half)
-    // Each as it lies, only not larger than the largest.
-    return { ...mine, half: [mine.half[0] * share, mine.half[1] * share] }
-  }
-
-  async #mapped(look: Look): Promise<Extent> {
-    const { grown } = await this.version(look)
+  async #extent(look: Look, { all, width, height }: Frame): Promise<Extent> {
     const wanted = wantedOf(look)
-    if (wanted.focus === undefined) return extentOf(grown)
-    const wide = (wanted.wide ?? 60) / 2
-    return { at: placeIn(grown, wanted), half: [wide, wide] }
+    const { grown, used } = await this.version(look)
+    if (wanted.focus !== undefined) {
+      const half = (wanted.wide ?? 60) / 2
+      return { at: placeIn(grown, wanted), half: [half, half] }
+    }
+    /** Metres a pixel. */
+    let scale = 0
+    for (const one of all) {
+      const { view, focus } = wantedOf(one)
+      if ((view !== 'map' && view !== 'layout') || focus !== undefined) continue
+      const other = await this.version(one)
+      const { half } = extentOf(other.grown, other.used)
+      scale = Math.max(scale, (2 * half[0]) / width, (2 * half[1]) / height)
+    }
+    return { at: extentOf(grown, used).at, half: [(scale * width) / 2, (scale * height) / 2] }
   }
 }
 

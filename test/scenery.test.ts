@@ -19,7 +19,8 @@ test('a map of each version, all grown and none built', async () => {
   const { facts, png } = await draw({ what: hamlet, views: ['map'], rows })
   expect(facts.kind).toBe('scenery')
   expect(facts.name).toBe('hamlet')
-  expect(facts.scene.join('\n')).toContain('Mill Lane (mill-lane)')
+  // Many of them: only their numbers.
+  expect(facts.pictures[0]!.says.join('\n')).not.toContain('Mill Lane (mill-lane)')
   const [first, second, city] = facts.pictures.map(({ says }) => says.join('; '))
   expect(first).toStartWith('4 houses on ')
   expect(first).not.toContain('built in')
@@ -33,11 +34,12 @@ test('the place itself, from above and from within', async () => {
   const views = ['above', 'square', 'mill-lane', { eyes: [0, 0], focus: 'church-way', time: 'night' }]
   const { facts } = await draw({ what: hamlet, views })
   expect(facts.pictures[0]!.says.join('; ')).toMatch(/built in .* triangles in \d+ draw calls/)
+  expect(facts.pictures[0]!.says.join('\n')).toContain('Mill Lane (mill-lane)')
   expect(facts.console).toEqual([])
 })
 
 test('says what there is instead', async () => {
-  await expect(draw({ what: hamlet, views: ['mil-lane'] })).rejects.toThrow('the ways mill-lane, church-way')
+  await expect(draw({ what: hamlet, views: ['mil-lane'] })).rejects.toThrow('did you mean mill-lane')
   await expect(draw({ what: hamlet, rows: [{ sed: 3 }] })).rejects.toThrow('no field is called "sed"')
   await expect(draw({ what: hamlet, views: [{ time: 'noon' }] })).rejects.toThrow('day, evening, night')
   await expect(draw({ what: hamlet, views: [{ focus: [1] }] })).rejects.toThrow('[east, north]')

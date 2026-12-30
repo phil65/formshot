@@ -60,7 +60,8 @@ export function factsText(facts: Facts): string {
   } = facts
   const one = pictures.length === 1
   const remarks = pictures.flatMap(({ label, says, missing }) => {
-    const text = [...says, ...missing.map((line) => `MISSING ${line}`)].join('; ')
+    const all = [...says, ...missing.map((line) => `MISSING ${line}`)]
+    const text = all.join(all.length > 4 ? '\n  ' : '; ')
     return text ? [one ? text : `- ${label}: ${text}`] : []
   })
   const block = (title: string, list: string[]) =>
@@ -75,8 +76,8 @@ export function factsText(facts: Facts): string {
     ...notes.map((note) => `note: ${note}`),
     times(facts),
     [
-      renderer,
-      browser,
+      // Which card it was says nothing about the picture, only that there was none.
+      ...(/SwiftShader|llvmpipe/i.test(renderer) ? [renderer, browser] : []),
       Object.entries(libs)
         .map((pair) => pair.join(' '))
         .join(', '),

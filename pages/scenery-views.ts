@@ -1,4 +1,5 @@
 /** Where one looks at a place from. Points are the plan's: x east, y north, z up, in metres. */
+import { closest } from 'formhouse'
 import { type Grown, type GrownHouse, heightAt } from 'formhouse/scenery'
 import type { Look } from '../src/contract.js'
 
@@ -9,12 +10,14 @@ export interface Lookout {
   to: P3
   /** Degrees from the lower to the upper edge. */
   lens: number
+  /** The side it is seen from above. */
+  from?: string
 }
 export type Time = 'day' | 'evening' | 'night'
 
 /** What is asked for of a picture; all else in a look is what is different in the place. */
 export interface Wanted {
-  view: 'map' | 'above' | 'inside'
+  view: 'map' | 'layout' | 'above' | 'inside'
   from?: string | undefined
   /** An id, or a point. */
   focus?: string | P2 | undefined
@@ -23,9 +26,11 @@ export interface Wanted {
   wide?: number | undefined
   ids: boolean
   time: Time
+  /** The file with what was there before. */
+  before?: string | undefined
 }
 
-export const VIEW_FIELDS = ['view', 'from', 'focus', 'eyes', 'high', 'wide', 'ids', 'time']
+export const VIEW_FIELDS = ['view', 'from', 'focus', 'eyes', 'high', 'wide', 'ids', 'time', 'before']
 const SIDES: Record<string, P2> = {
   south: [0, -1],
   'south-west': [-Math.SQRT1_2, -Math.SQRT1_2],
@@ -37,7 +42,7 @@ const SIDES: Record<string, P2> = {
   north: [0, 1],
 }
 const TIMES = ['day', 'evening', 'night']
-const HOW = `A view of a scenery is "map", "above", a side to look from (${Object.keys(SIDES).join(', ')}), "square", the id of a way, a plot or a thing, one of these from a side ("way-1@south"), or an object {view, focus, from, wide, eyes, high, ids, time}.`
+const HOW = `A view of a scenery is "map", "layout", "above", a side to look from (${Object.keys(SIDES).join(', ')}), "square", the id of a way, a plot or a thing, one of these from a side ("way-1@south"), or an object {view, focus, from, wide, eyes, high, ids, time, before}.`
 
 /** The height of a person's eyes. */
 const EYE = 1.8
@@ -74,15 +79,18 @@ export function wantedOf(look: Look): Wanted {
     ...{ from: side(look.from), focus: spot(look.focus, 'focus'), eyes: spot(look.eyes, 'eyes') },
     ...{ high: metres(look.high, 'high'), wide: metres(look.wide, 'wide') },
     ...{ ids: ids === true, time: time as Time },
+    before: typeof look.before === 'string' ? look.before : undefined,
   }
   if (typeof view !== 'string') throw new Error(HOW)
   const [what = '', from] = view.split('@').map((one) => one.trim())
   const name = what.toLowerCase()
   const given = { ...wanted, from: side(from) ?? wanted.from }
-  if (name === 'map') return { ...given, view: 'map' }
+  // So many metres of what, if nobody says it: of the middle.
+  const near = { ...given, focus: given.focus ?? (given.wide === undefined ? undefined : ([0, 0] as P2)) }
+  if (name === 'map' || name === 'layout') return { ...near, view: name }
   if (given.eyes !== undefined) return { ...given, view: 'inside' }
-  if (['', 'above', 'outside'].includes(name)) return { ...given, view: 'above' }
-  if (name in SIDES) return { ...given, view: 'above', from: name }
+  if (['', 'above', 'outside'].includes(name)) return { ...near, view: 'above' }
+  if (name in SIDES) return { ...near, view: 'above', from: name }
   return { ...given, view: given.from || given.wide ? 'above' : 'inside', focus: given.focus ?? what }
 }
 
@@ -98,10 +106,10 @@ function find(grown: Grown, id: string): P2 {
   if (way) return way.line[Math.floor(way.line.length / 2)]!
   const water = grown.water?.waters.find((one) => one.id === id)
   if (water) return water.line?.[Math.floor(water.line.length / 2)] ?? middleOf(water.outline)
-  const ways = grown.ways.map((one) => one.id).join(', ')
-  const plots = grown.plots
-  const some = plots.length > 1 ? `, plots like ${plots[0]!.id} to ${plots.at(-1)!.id}` : ''
-  throw new Error(`There is no "${id}" in this place: there are the ways ${ways || '(none)'}${some}. ${HOW}`)
+  const ways = grown.ways.map((one) => one.id)
+  const near = closest(id, [...ways, ...boxes.flatMap((list) => (list as { id?: string }[]).flatMap((one) => one.id ?? []))]) // prettier-ignore
+  if (near.length) throw new Error(`There is no "${id}" in this place; did you mean ${near.join(' or ')}?`)
+  throw new Error(`There is no "${id}" in this place. Its ways: ${ways.join(', ') || 'none'}. ${HOW}`)
 }
 
 const wayOf = (grown: Grown, id: string) => grown.ways.find((one) => one.id === id)
@@ -131,7 +139,7 @@ export function lookoutOf(grown: Grown, wanted: Wanted, place: P2, aspect: numbe
   const way = typeof focus === 'string' ? wayOf(grown, focus) : undefined
   if (way) return along(grown, way.line, high)
   const house = grown.houses.find(({ id }) => id === focus)
-  if (house) return before(grown, house)
+  if (house) return before(grown, house, high)
   return { at: over(grown, [place[0] + 6, place[1] - 14], high ?? 3), to: over(grown, place, 2), lens: 50 }
 }
 
@@ -168,13 +176,14 @@ function fromAbove(grown: Grown, spots: P2[], aspect: number, from: string | und
         return near + Math.max(Math.abs(right) / (tall * aspect), Math.abs(up) / tall)
       }),
     )
-    return { far, way: [sx * cos, sy * cos, sin] as const }
+    return { from: name, far, way: [sx * cos, sy * cos, sin] as const }
   })
-  const { far, way } = looks.reduce((a, b) => (b.far < a.far * 0.97 ? b : a))
+  const { from: best, far, way } = looks.reduce((a, b) => (b.far < a.far * 0.97 ? b : a))
   return {
     at: [middle[0] + way[0] * far, middle[1] + way[1] * far, ground + way[2] * far],
     to: [...middle, ground],
     lens,
+    from: best,
   }
 }
 
@@ -210,7 +219,7 @@ function along(grown: Grown, whole: P2[], high = EYE): Lookout {
 }
 
 /** Before its front, a little from the side: nearer and with a wider lens where another house stands across the way. */
-function before(grown: Grown, house: GrownHouse): Lookout {
+function before(grown: Grown, house: GrownHouse, high = 2.6): Lookout {
   const { at, half, rotation, height } = house
   const top = Math.max(6, topOf(house)) + 0.6
   const turn = (rotation * Math.PI) / 180
@@ -226,7 +235,7 @@ function before(grown: Grown, house: GrownHouse): Lookout {
   while (far < full && !others.some((one) => isAt(one, out([(far + 1) * 0.32, -(far + 1) * 0.95]), 2))) far++
   const lens = (Math.atan(reach / Math.max(1, Math.min(far, full) - half[1] - 3 + 1)) * 360) / Math.PI
   return {
-    at: over(grown, out([far * 0.32, -far * 0.95]), 2.6),
+    at: over(grown, out([far * 0.32, -far * 0.95]), high),
     to: [at[0], at[1], height + top * 0.48],
     lens: Math.min(90, Math.max(40, lens)),
   }
