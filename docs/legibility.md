@@ -71,8 +71,9 @@ pictures with 5 and 7 px:
 
 - **No tools.** Told to run a command, all three agents do, and the script's way of recording sees it. None was recorded in the
   measurement. Claude had its tools switched off and can't read a file then; the others had theirs and didn't use them.
-- **`?` is no handicap.** Told to guess rather than write `?`, GPT and Gemini get no more words right.
-- **The size of the picture matters.** Cut out to the text alone, Gemini is level with Claude at 5 px; GPT gets worse. So the gap between
+- **`?` is no handicap.** Told to guess rather than write `?`, GPT and Gemini get no more words right. Haiku then makes text up,
+  reads the commas in numbers as points and stops after two or three of eight pictures.
+- **The size of the picture matters.** Cut out to the text alone, Gemini is level with Claude at 5 px; GPT and Haiku get worse. So the gap between
   Claude and Gemini is partly how a large picture is taken in, and GPT's stays in every variant. Whether that is the model
   or what Codex does with a picture can't be told from here.
 
@@ -82,8 +83,10 @@ pictures with 5 and 7 px:
 | Sonnet | 90 | 79–84 | 99 | 97–99 |
 | Neon | 73 | 90–91 | 92 | 93 |
 | Helium | 72 | 87–89 | 93 | 93–94 |
+| Hydrogen | 68 | 89–90 | 88 | 93–94 |
 | Sol | 54 | 22–29 | 77 | 56–63 |
 | Astra | 39 | 29–33 | 76 | 70–71 |
+| Haiku | 32 | 15, told to guess 0 | 72 | 49, told to guess 0 |
 | Terra | 28 | 0–2 | 61 | 25–26 |
 
 Cut out: two or three prompts for each model, with and without the word to guess.
