@@ -282,6 +282,9 @@ use the MCP server, which Codex starts outside.
 
 <!-- mcp-name: io.github.phil65/formshot -->
 
+Text in a picture should be at least 12 px high in the font size that arrives at the model: from there on nine models of three makers copy it
+practically without a mistake ([measured](docs/legibility.md)).
+
 ## From code
 
 ```ts

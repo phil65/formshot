@@ -6,6 +6,7 @@
  *   bun evals/legibility.ts                         # asks what was not asked yet, then the tables
  *   bun evals/legibility.ts --models haiku,neon --repeats 1
  *   bun evals/legibility.ts --report                # only the tables
+ *   bun evals/legibility.ts --report --chart docs/legibility.svg
  *
  * Pictures and answers are kept in out/legibility/. What was found: docs/legibility.md.
  */
@@ -13,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { readRequest, Studio } from '../src/index.js'
+import { chart } from './legibility-chart.js'
 import {
   add,
   COLUMNS,
@@ -65,6 +67,7 @@ const { values: given } = parseArgs({
     repeats: { type: 'string', default: '4' },
     font: { type: 'string', default: 'Liberation Sans' },
     report: { type: 'boolean', default: false },
+    chart: { type: 'string' },
   },
 })
 const models = given.models.split(',')
@@ -267,8 +270,38 @@ function from(cells: Cells, well: (counts: Record<Kind, Count>) => boolean): str
 const line = (cells: (string | number)[]) => `| ${cells.join(' | ')} |`
 const percent = (part: number, whole: number) => (whole ? `${Math.floor((100 * part) / whole)}` : '-')
 
+/** Whole percents, rounded down: 100 is without any mistake. */
+const exact = (counts: Count) => (counts.tokens ? Math.floor((100 * counts.exact) / counts.tokens) : 0)
+const total = (cells: Cells) =>
+  [...cells.values()].reduce((sum, { words, numbers, codes }) => sum + words.exact + numbers.exact + codes.exact, 0)
+
 function report(): void {
-  const all = models.map((model) => ({ model, ...cellsOf(model) })).filter(({ answers }) => answers)
+  const all = models
+    .map((model) => {
+      const found = cellsOf(model)
+      const kinds = SIZES.map((size) => found.cells.get(size)!)
+      const text = kinds.map(({ words, numbers, codes }) => exact([words, numbers, codes].reduce(add, nothing())))
+      return { model, ...found, text, accents: kinds.map(({ accents }) => exact(accents)) }
+    })
+    .filter(({ answers }) => answers)
+    .toSorted((a, b) => total(b.cells) - total(a.cells))
+  const sized = SIZES.map((size) => `${size} px`)
+  for (const [title, of] of [
+    ['Words, numbers and codes copied without a mistake (%), the best model first', 'text'],
+    ['The same for accents on made-up words', 'accents'],
+  ] as const) {
+    console.log(`${title}\n\n${line(['model', ...sized])}\n${line(['---', ...sized.map(() => '---:')])}`)
+    console.log(`${all.map((one) => line([one.model, ...one[of]])).join('\n')}\n`)
+  }
+  if (given.chart) {
+    const rows = all.map(({ model, text, accents }) => ({
+      name: `${model[0]!.toUpperCase()}${model.slice(1)}`,
+      text,
+      accents,
+    }))
+    const says = `By font size, as the picture arrives. ${given.font}, dark on white`
+    writeFileSync(given.chart, chart(SIZES, rows, says))
+  }
   const table = (title: string, value: (counts: Record<Kind, Count>) => string) => {
     console.log(
       `\n${title}\n\n${line(['model', ...SIZES.map((size) => `${size} px`)])}\n${line(['---', ...SIZES.map(() => '---:')])}`,
