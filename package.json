@@ -41,9 +41,9 @@
   "scripts": {
     "build": "rm -rf dist && bun build src/index.ts --outdir dist --root src --target bun --format esm --packages external --dts && bun build src/cli.ts --outdir dist --root src --target bun --format esm --packages external",
     "typecheck": "bun check --no-script",
-    "lint": "bun lint --no-script --max-warnings=0 src pages test",
-    "fmt": "bun fmt --no-script src pages test",
-    "fmt:check": "bun fmt --no-script --check src pages test",
+    "lint": "bun lint --no-script --max-warnings=0 src pages test evals",
+    "fmt": "bun fmt --no-script src pages test evals",
+    "fmt:check": "bun fmt --no-script --check src pages test evals",
     "test": "bun test"
   },
   "dependencies": {

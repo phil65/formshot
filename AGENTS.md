@@ -38,6 +38,8 @@ bun src/cli.ts daemon stop    # after a change in src/: a running daemon still h
 - `src/daemon/`: `place.ts` (the socket), `lock.ts` (only one daemon), `server.ts`, `client.ts` (asks, and starts one), `protocol.ts`.
 - `src/shoot.ts`: with the daemon or without. `src/facts.ts`: the facts as text. `src/mcp.ts` with `src/for-model.ts` (the size of
   its picture), `src/cli.ts`.
+- `evals/legibility.ts`: how small text may be for models to read it, asked through `agentpool-mcp`; costs quota, so only when
+  asked for. Result: `docs/legibility.md`.
 - `src/guide.ts`: the texts of `--help` and of the tool. They are the product as much as the code: keep them short and true, and
   change them with the views of a kind.
 
