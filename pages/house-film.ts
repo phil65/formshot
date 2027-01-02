@@ -50,22 +50,26 @@ export class Films {
     }
   }
 
-  async look({ film: given, at = 0 }: Look, { width, height, all, clip }: Frame): Promise<Taken> {
+  async look(look: Look, { width, height, all, clip }: Frame): Promise<Taken> {
+    const strange = Object.keys(look).find((key) => key !== 'film' && key !== 'at')
+    if (strange) throw new Error(`A film view has no "${strange}": only film and at.`)
+    const { film: given, at = 0 } = look
     if (clip?.at === 0 && new Set(all.map(({ film }) => film)).size > 1)
       throw new Error('One film at a time: each is a clip of its own.')
-    const time = Number(at)
+    if (typeof at !== 'number' || !Number.isFinite(at))
+      throw new Error(`at is a number of seconds, not ${JSON.stringify(at)}.`)
     const { film, rehearsal } = this.#read(given)
     const { seconds } = rehearsal
-    if (!(time >= 0 && time <= seconds)) throw new Error(`The film goes from 0 to ${short(seconds)} s, not to ${at}.`)
+    if (!(at >= 0 && at <= seconds)) throw new Error(`The film goes from 0 to ${short(seconds)} s, not to ${at}.`)
     if (!clip?.at) await this.#prepare(film)
-    const canvas = this.#projector.lend(film, width, height).draw(time)
-    const { shot, black } = rehearsal.viewAt(time)
+    const canvas = this.#projector.lend(film, width, height).draw(at)
+    const { shot, black } = rehearsal.viewAt(at)
     const dark = black < BLACK && this.#brightness(canvas) / (1 - black) < DARK
-    const words = rehearsal.wordsAt(time)
+    const words = rehearsal.wordsAt(at)
     return {
       picture: words ? this.#withWords(canvas, words) : canvas,
       ...(dark && { dark }),
-      ...(!clip && { says: [`second ${short(time)} of ${short(seconds)}, shot ${shot + 1}`] }),
+      ...(!clip && { says: [`second ${short(at)} of ${short(seconds)}, shot ${shot + 1}`] }),
     }
   }
 

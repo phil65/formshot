@@ -106,3 +106,21 @@ test('only the last temporary clips stay', () => {
   })
   expect(paths.map((path) => existsSync(path))).toEqual(paths.map((_, i) => i >= 2))
 })
+
+test('MCP server does not emit error responses after shutdown signal aborts', async () => {
+  const answers: unknown[] = []
+  const stop = new AbortController()
+  const request = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'take_picture', arguments: { what: 'nothing.yaml' } },
+  })
+  stop.abort(new Error('shutdown'))
+  await startMcpServer({
+    input: new Response(`${request}\n`).body!,
+    write: async (line) => void answers.push(JSON.parse(line)),
+    signal: stop.signal,
+  })
+  expect(answers).toEqual([])
+})

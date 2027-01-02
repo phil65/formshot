@@ -163,7 +163,8 @@ function viewsOf({ views }: Request, film: Film | undefined, { name, films }: Ki
 function sizeOf(film: Film | undefined, clip: Clip | undefined, { width, height }: Kind): [number, number] {
   if (!film) return [width, height]
   const scale = clip ? 1 : Math.min(1, width / film.size[0])
-  return [Math.round(film.size[0] * scale), Math.round(film.size[1] * scale)]
+  const clamp = (side: number) => Math.min(SIDE[1], Math.max(SIDE[0], Math.round(side * scale)))
+  return [clamp(film.size[0]), clamp(film.size[1])]
 }
 
 function rootAsIn(name: string): string {

@@ -20,9 +20,11 @@ class DaemonFault extends Error {
 const START = 12_000
 
 /** The daemon at this socket, when one answers. */
-export async function answering(socket = socketPath()): Promise<Status | undefined> {
+export async function answering(socket = socketPath(), signal?: AbortSignal): Promise<Status | undefined> {
   try {
-    const answer = await fetch('http://formshot/', { unix: socket, signal: AbortSignal.timeout(5000) })
+    const limit = AbortSignal.timeout(5000)
+    const wait = signal ? AbortSignal.any([limit, signal]) : limit
+    const answer = await fetch('http://formshot/', { unix: socket, signal: wait })
     return (await answer.json()) as Status
   } catch {
     return undefined
@@ -42,14 +44,19 @@ export async function stopDaemon(): Promise<Status | undefined> {
   const socket = socketPath()
   const status = await answering(socket)
   if (!status) return undefined
-  await fetch('http://formshot/stop', { method: 'POST', unix: socket })
+  try {
+    await fetch('http://formshot/stop', { method: 'POST', unix: socket, signal: AbortSignal.timeout(5000) })
+  } catch {
+    return undefined
+  }
   // One in this same process (a test, a host) is gone when it no longer answers.
   const there = async () => (status.pid === process.pid ? Boolean(await answering(socket)) : runs(status.pid))
   for (let tries = 0; tries < 200 && (await there()); tries++) await Bun.sleep(50)
   return status
 }
 
-async function launchDaemon(socket: string): Promise<void> {
+async function launchDaemon(socket: string, signal?: AbortSignal): Promise<void> {
+  signal?.throwIfAborted()
   // Several may start one at once, and only one of those stays: nobody empties the log of the others.
   const log = openSync(logPath(), 'a', 0o600)
   // A group of its own: it stays when the shell of whoever came first is ended.
@@ -61,10 +68,12 @@ async function launchDaemon(socket: string): Promise<void> {
   child.unref()
   closeSync(log)
   for (const began = Date.now(); Date.now() < began + START; await Bun.sleep(30)) {
-    if (await answering(socket)) return
+    signal?.throwIfAborted()
+    if (await answering(socket, signal)) return
     // Code 0: another one was quicker, and answers in a moment.
     if (child.exitCode) break
   }
+  signal?.throwIfAborted()
   const said = readFileSync(logPath(), 'utf8').trim().split('\n').at(-1)
   throw new NoDaemon(`the daemon did not start${said ? `: ${said}` : ''}`)
 }
@@ -100,7 +109,7 @@ export async function askDaemon(job: Job, signal?: AbortSignal): Promise<Shot> {
       if (error instanceof ShotError || error instanceof DaemonFault || signal?.aborted) throw error
       // None there, or it ended in this moment.
       if (tries === 2) throw new NoDaemon(`the daemon ended while it was drawing (${logPath()} may say why)`)
-      await launchDaemon(socket)
+      await launchDaemon(socket, signal)
     }
   }
 }

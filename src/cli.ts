@@ -25,9 +25,9 @@ async function draw(args: string[]): Promise<void> {
   if (version) return print(VERSION)
   const nothing = request.film === undefined && ![request.what].flat().length
   if (help || nothing) return print(HELP)
-  const { kind, name } = readRequest(request)
-  // A film has seconds, and a page can move, too.
-  const timed = ['page', 'svg', 'formmotion'].includes(kind) || request.film !== undefined
+  const { kind, name, own } = readRequest(request)
+  // A film has seconds, and a page (or a kind of one's own) can move, too.
+  const timed = !own || ['page', 'svg', 'formmotion'].includes(kind) || request.film !== undefined
   const strange = kind === 'person' ? [] : forPeople.filter((flag) => !(timed && flag === 'at'))
   if (strange.length) {
     throw new ShotError(

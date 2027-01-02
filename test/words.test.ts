@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readRequest } from '../src/index.js'
-import { planSheet, rowsOf } from '../src/sheet.js'
+import { fitted, planSheet, rowsOf } from '../src/sheet.js'
 import { readWords, split } from '../src/words.js'
 
 describe('the words of the command', () => {
@@ -26,6 +26,8 @@ describe('the words of the command', () => {
   test('say what to write instead', () => {
     expect(() => readWords(['{}', '--size', 'big'])).toThrow('like 800x600')
     expect(() => readWords(['{}', '--veiw', 'a'])).toThrow('--help')
+    expect(() => readWords(['{}', '--row', '[1, 2]'])).toThrow('--row takes an object')
+    expect(() => readWords(['{}', '--row', '\nnull'])).toThrow('--row takes an object')
   })
 })
 
@@ -55,6 +57,20 @@ describe('a request', () => {
     expect(() => readRequest({ what: 'villa.json', width: 1 }, folder)).toThrow('width is a number from 16')
     expect(() => readRequest({ what: 'villa.json', veiws: [] } as never, folder)).toThrow('There is no field "veiws"')
     expect(() => readRequest({ what: '{a: [}' }, folder)).toThrow("can't be read as YAML or JSON")
+    for (const size of [
+      [Infinity, 1080],
+      [0.1, 0.1],
+      [10_000, 10_000],
+    ])
+      expect(() => readRequest({ what: 'villa.json', film: { size, shots: [[{ focus: 'house' }]] } }, folder)).toThrow(
+        '16 to 8192',
+      )
+    expect(
+      readRequest(
+        { what: 'villa.json', film: { size: [8192, 16], shots: [[{ focus: 'house' }]] }, rows: [{ at: 0 }] },
+        folder,
+      ),
+    ).toMatchObject({ width: 1024, height: 16 })
   })
 })
 
@@ -117,5 +133,14 @@ describe('the sheet', () => {
         Array.from({ length: 40 }, (_, at) => ({ at })),
       ),
     ).toThrow('ask for fewer')
+    expect(() => planSheet({ views: [{ view: 'a' }], rows: [], ...SIZE })).toThrow('nothing to draw')
+    expect(fitted({ width: 1024, height: 768, free: ['width', 'height'] }, { width: 100, height: Infinity })).toEqual({
+      width: 1024,
+      height: 768,
+    })
+    expect(fitted({ width: 1024, height: 768, free: ['width', 'height'] }, { width: 0, height: 100 })).toEqual({
+      width: 1024,
+      height: 768,
+    })
   })
 })

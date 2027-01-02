@@ -63,7 +63,8 @@ function spot(value: unknown, field: string): string | P2 | undefined {
 }
 
 function metres(value: unknown, field: string): number | undefined {
-  if (value === undefined || (typeof value === 'number' && value > 0)) return value as number | undefined
+  if (value === undefined || (typeof value === 'number' && Number.isFinite(value) && value > 0))
+    return value as number | undefined
   throw new Error(`${field} is a number of metres above 0, not ${JSON.stringify(value)}.`)
 }
 
@@ -266,7 +267,8 @@ function walking(grown: Grown, { id, line }: Way, metres: number | undefined, hi
 /** On a way behind its first houses, outwards; one that crosses a city from where its houses begin. */
 function along(grown: Grown, whole: P2[], high = EYE): Lookout {
   const [west, south, east, north] = grown.city?.bounds ?? [-Infinity, -Infinity, Infinity, Infinity]
-  const line = whole.filter(([x, y]) => x >= west && x <= east && y >= south && y <= north)
+  const inside = whole.filter(([x, y]) => x >= west && x <= east && y >= south && y <= north)
+  const line = inside.length ? inside : whole
   const last = line.length - 1
   const [near, far] = grown.city ? [0, 6] : [Math.min(7, Math.max(0, last - 1)), 13]
   return { at: over(grown, line[near]!, high), to: over(grown, line[Math.min(far, last)]!, 2.6), lens: 50 }

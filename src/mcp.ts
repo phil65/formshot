@@ -77,7 +77,7 @@ ${FILM_GUIDE}`,
       kind: {
         ...words,
         description:
-          'house, piece, scenery, person, svg, page, or the file of a page entry of your own. Default: by the name and what is in it.',
+          'house, piece, scenery, person, svg, formmotion, page, or the file of a page entry of your own. Default: by the name and what is in it.',
       },
       film: {
         description:
@@ -182,7 +182,7 @@ export async function callTool(name: string, args: Record<string, unknown>, sign
     const to = save ?? (facts.clip && temporaryClip(facts.clip.format))
     const files = to === undefined ? undefined : write(to, shot)
     const { bytes, mimeType, width, height } = await forModel(png, facts, most)
-    const whole = width === facts.width && mimeType === 'image/png'
+    const whole = width === facts.width && height === facts.height && mimeType === 'image/png'
     const sent = whole ? '' : `sent as ${mimeType === 'image/png' ? 'PNG' : 'JPEG'}, ${width} x ${height}`
     const text = [
       ...filesText(files, whole),
@@ -289,9 +289,9 @@ export async function startMcpServer({
     if (id !== undefined) running.set(id, stop)
     try {
       const response = await handleRequest({ ...asked, id }, AbortSignal.any([signal, stop.signal]))
-      if (response && !stop.signal.aborted) await send(response)
+      if (response && !signal.aborted && !stop.signal.aborted) await send(response)
     } catch (error) {
-      if (id !== undefined) await wrong(id, -32603, messageOf(error))
+      if (id !== undefined && !signal.aborted && !stop.signal.aborted) await wrong(id, -32603, messageOf(error))
     } finally {
       running.delete(id)
     }

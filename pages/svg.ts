@@ -24,7 +24,7 @@ async function ofDrawing(name: string, text: string, host: Host): Promise<Built>
   const root = svgOf(name, text)
   const stage = await Stage.open(host)
   const { svg, size, ready } = stage.show(root)
-  if (!(size.width > 0 && size.height > 0))
+  if (!(Number.isFinite(size.width) && Number.isFinite(size.height) && size.width > 0 && size.height > 0))
     throw new Error(`${name} has no size: write viewBox="0 0 800 600", or a width and a height above 0.`)
   const lost = (await ready).map((one) => `Not in it: ${cut(one)}. There is no such file here, or it is broken.`)
   const motion = motionOf(svg)

@@ -38,6 +38,7 @@ function canvasOf({ width, height }: Size, fill: string): CanvasRenderingContext
 export interface Drawing {
   canvas: Canvas
   shrunk: number
+  read: Read
 }
 
 /** The drawing, or the part of it that was asked for, on white. */
@@ -58,7 +59,7 @@ export async function drawingOf({ name, type, data, cut }: Over): Promise<Drawin
     const size = { width: Math.max(1, Math.round(wide * shrunk)), height: Math.max(1, Math.round(tall * shrunk)) }
     const pen = canvasOf(size, PAPER)
     pen.drawImage(image, left, top, wide, tall, 0, 0, size.width, size.height)
-    return { canvas: pen.canvas, shrunk }
+    return { canvas: pen.canvas, shrunk, read: read(pen) }
   } finally {
     image.close()
   }
@@ -192,7 +193,7 @@ function smaller(grey: Uint8Array, { width, height }: Size, step: number): { gre
 
 /** Where the drawing matches best, in pixels beside where the boxes put it: what lies inside decides, a wide coat doesn't. */
 function slide(ours: Read, theirs: Laid): [dx: number, dy: number] {
-  const step = Math.max(1, Math.round(ours.height / COARSE))
+  const step = Math.max(1, Math.round(Math.max(ours.width, ours.height) / COARSE))
   const [a, b] = [smaller(ours.grey, ours, step), smaller(theirs.grey, theirs, step)]
   const paper = b.grey[0]!
   const [far, high] = [Math.round(a.height / 15), Math.round(a.height / 60)]
@@ -213,7 +214,7 @@ const percent = (share: number) => `${(100 * share).toFixed(1)} %`
 /** The picture over the drawing, and what there is to say about how they agree. */
 export function laidOver(
   picture: CanvasImageSource,
-  { canvas: drawing, shrunk }: Drawing,
+  { canvas: drawing, shrunk, read: theirs }: Drawing,
   name: string,
   size: Size,
   background = PAPER,
@@ -221,7 +222,6 @@ export function laidOver(
   const pen = canvasOf(size, background)
   pen.drawImage(picture, 0, 0, size.width, size.height)
   const ours = read(pen)
-  const theirs = read(drawing.getContext('2d', { willReadFrequently: true })!)
   const found = hasFigure(ours) && hasFigure(theirs)
   let over: Laid
   let says: string

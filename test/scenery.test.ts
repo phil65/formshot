@@ -59,6 +59,18 @@ test('says what there is instead', async () => {
   await expect(draw({ what: hamlet, rows: [{ sed: 3 }] })).rejects.toThrow('no field is called "sed"')
   await expect(draw({ what: hamlet, views: [{ time: 'noon' }] })).rejects.toThrow('day, evening, night')
   await expect(draw({ what: hamlet, views: [{ focus: [1] }] })).rejects.toThrow('[east, north]')
+  expect(() => wantedOf({ view: 'map', wide: Infinity })).toThrow('metres above 0')
+  writeFileSync(join(root, 'bad-before.json'), '{not json')
+  await expect(draw({ what: hamlet, views: [{ view: 'layout', before: 'bad-before.json' }] })).rejects.toThrow(
+    'not valid JSON',
+  )
+})
+
+test('a sheet with more than 24 versions stays fast without cache thrashing', async () => {
+  const small = { style: 'fachwerk', village: { houses: 2, ways: ['A'] }, trees: 0, outside: 'none' }
+  const rows = Array.from({ length: 25 }, (_, i) => ({ seed: i + 1 }))
+  const { facts } = await draw({ what: small, views: ['map'], rows, width: 100, height: 100, across: true, wrap: 5 })
+  expect(facts.pictures).toHaveLength(25)
 })
 
 test('a checkout gives its sources, a package what it was built to', () => {

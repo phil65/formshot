@@ -108,7 +108,7 @@ export async function openBrowser(software: boolean): Promise<Opened> {
     }
   }
   throw new ShotError(
-    `No browser starts here (${failed.join('; ')}). Install one: \`bunx playwright install chromium-headless-shell\`, or Google Chrome. ` +
+    `No browser starts here (${failed.join('; ')}). Install one: \`bunx playwright-core install chromium-headless-shell\`, or Google Chrome. ` +
       'Where the system refuses the headless shell its sandbox (Ubuntu 24 and newer), Google Chrome works.',
   )
 }

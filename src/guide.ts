@@ -62,7 +62,7 @@ furniture or a scenery (formhouse), one or several people (formfolk), an SVG or 
   -o, --out FILE      default: the name of the input with .png, in this folder
   --view A,B          the columns of the sheet; words, or objects: '{focus: sofa, from: above}'
   --size 800x600      of one picture; an SVG has its own
-  --kind KIND         house, piece, scenery, person, svg, page, or the file of a page entry of your own
+  --kind KIND         house, piece, scenery, person, svg, formmotion, page, or the file of a page entry of your own
   --film FILM         of a house: a file (tour.film.yaml), its keys '[{focus: house, from: south-west}, {orbit: 180, seconds: 8}]',
                       or the name of one it keeps; all of it, or --clip 4..8, or single seconds as pictures: --at 4.5,12
   --lib FOLDER        take formhouse, formfolk and three from there: a project with another version, or a checkout; formmotion too.

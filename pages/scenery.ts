@@ -56,6 +56,7 @@ export const build: Build = async (input, host) => {
 
 class Places {
   #grown = new Map<string, Promise<Version>>()
+  #scales = new WeakMap<Look[], Promise<number>>()
   #memory = new SceneryMemory()
   /** Only there once somebody wants more than a map. */
   #stage: PlaceStage | undefined
@@ -78,8 +79,14 @@ class Places {
     this.#grown.delete(key)
     this.#grown.set(key, version)
     version.catch(() => this.#grown.delete(key))
-    if (this.#grown.size > KEPT) this.#grown.delete(this.#grown.keys().next().value!)
     return version
+  }
+
+  #tidy(most: number): void {
+    for (const key of this.#grown.keys()) {
+      if (this.#grown.size <= most) return
+      this.#grown.delete(key)
+    }
   }
 
   async #grow(scenery: Data, isPlan: boolean): Promise<Version> {
@@ -109,58 +116,62 @@ class Places {
   }
 
   async look(look: Look, frame: Frame): Promise<Taken> {
-    const wanted = wantedOf(look)
-    const { grown, used, seconds, warnings } = await this.version(look)
-    if (wanted.view === 'alone') {
-      const { piece, turn } = thingIn(grown, wanted)
-      this.#things ??= new ThingStage()
-      const picture = await this.#things.draw(piece.parts, turn, frame)
-      return {
-        picture,
-        says: [...(piece.name ? [`${piece.name}, by itself`] : []), ...warnings.map((line) => `WARNING ${line}`)],
+    try {
+      const wanted = wantedOf(look)
+      const { grown, used, seconds, warnings } = await this.version(look)
+      if (wanted.view === 'alone') {
+        const { piece, turn } = thingIn(grown, wanted)
+        this.#things ??= new ThingStage()
+        const picture = await this.#things.draw(piece.parts, turn, frame)
+        return {
+          picture,
+          says: [...(piece.name ? [`${piece.name}, by itself`] : []), ...warnings.map((line) => `WARNING ${line}`)],
+        }
       }
+      const place = placeIn(grown, wanted)
+      const key = this.#keyOf(look)
+      const isFlat = wanted.view !== 'above' && wanted.view !== 'inside'
+      const keys = frame.all.map((one) => this.#keyOf(one).replace(/^layout /, ''))
+      const mine = keys.filter((one) => one === key.replace(/^layout /, ''))
+      // Said once for each version: how it is laid out, and what it took to build it.
+      const isFirst = JSON.stringify(frame.all.find((one) => this.#keyOf(one) === key)) === JSON.stringify(look)
+      const says: string[] = []
+      if (isFirst) says.push(measureLine(measureLayout(grown, used)))
+      let picture: HTMLCanvasElement
+      if (isFlat) {
+        const { width, height } = frame
+        const before = await this.#before(wanted.before, grown.seed)
+        const extent = await this.#extent(look, frame)
+        picture = drawMap(grown, extent, {
+          width,
+          height,
+          ids: wanted.ids,
+          used,
+          isPlan: wanted.view === 'layout',
+          before,
+        })
+        if (isFirst) says.push(`grew in ${Math.round(1000 * seconds)} ms`)
+      } else {
+        this.#stage ??= new PlaceStage()
+        const built = await this.#stage.show(key, grown, wanted.time)
+        const lookout = lookoutOf(grown, wanted, place, frame.width / frame.height)
+        picture = this.#stage.draw(lookout, frame)
+        const { triangles, calls } = this.#stage.drawn
+        if (lookout.from && !wanted.from) says.push(`seen from the ${lookout.from}`)
+        if (built !== undefined)
+          says.push(
+            `grew in ${seconds.toFixed(2)} s, built in ${built.toFixed(2)} s, ${Math.round(triangles / 1000)},000 triangles in ${calls} draw calls`,
+          )
+      }
+      if (!isFirst) return { picture, says }
+      says.push(...warnings.map((line) => `WARNING ${line}`))
+      // Of one place all there is to know, of many only the numbers. What stands around the houses fills pages: with ids.
+      if (mine.length === keys.length && wanted.view !== 'layout')
+        says.push(...describeScenery(grown).split('\n').filter((line) => wanted.ids || !/^(Outside|Along the ways)/.test(line))) // prettier-ignore
+      return { picture, says }
+    } finally {
+      this.#tidy(Math.max(KEPT, frame.all.length))
     }
-    const place = placeIn(grown, wanted)
-    const key = this.#keyOf(look)
-    const isFlat = wanted.view !== 'above' && wanted.view !== 'inside'
-    const keys = frame.all.map((one) => this.#keyOf(one).replace(/^layout /, ''))
-    const mine = keys.filter((one) => one === key.replace(/^layout /, ''))
-    // Said once for each version: how it is laid out, and what it took to build it.
-    const isFirst = JSON.stringify(frame.all.find((one) => this.#keyOf(one) === key)) === JSON.stringify(look)
-    const says: string[] = []
-    if (isFirst) says.push(measureLine(measureLayout(grown, used)))
-    let picture: HTMLCanvasElement
-    if (isFlat) {
-      const { width, height } = frame
-      const before = await this.#before(wanted.before, grown.seed)
-      const extent = await this.#extent(look, frame)
-      picture = drawMap(grown, extent, {
-        width,
-        height,
-        ids: wanted.ids,
-        used,
-        isPlan: wanted.view === 'layout',
-        before,
-      })
-      if (isFirst) says.push(`grew in ${Math.round(1000 * seconds)} ms`)
-    } else {
-      this.#stage ??= new PlaceStage()
-      const built = await this.#stage.show(key, grown, wanted.time)
-      const lookout = lookoutOf(grown, wanted, place, frame.width / frame.height)
-      picture = this.#stage.draw(lookout, frame)
-      const { triangles, calls } = this.#stage.drawn
-      if (lookout.from && !wanted.from) says.push(`seen from the ${lookout.from}`)
-      if (built !== undefined)
-        says.push(
-          `grew in ${seconds.toFixed(2)} s, built in ${built.toFixed(2)} s, ${Math.round(triangles / 1000)},000 triangles in ${calls} draw calls`,
-        )
-    }
-    if (!isFirst) return { picture, says }
-    says.push(...warnings.map((line) => `WARNING ${line}`))
-    // Of one place all there is to know, of many only the numbers. What stands around the houses fills pages: with ids.
-    if (mine.length === keys.length && wanted.view !== 'layout')
-      says.push(...describeScenery(grown).split('\n').filter((line) => wanted.ids || !/^(Outside|Along the ways)/.test(line))) // prettier-ignore
-    return { picture, says }
   }
 
   /** What `scripts/layouts.ts --keep` of formhouse has written, by seed. */
@@ -171,7 +182,11 @@ class Places {
       throw new Error(
         `There is no file "${name}" beside the scenery: formhouse's scripts/layouts.ts --keep writes one.`,
       )
-    return (JSON.parse(new TextDecoder().decode(file)) as Record<string, Before>)[seed]
+    try {
+      return (JSON.parse(new TextDecoder().decode(file)) as Record<string, Before>)[seed]
+    } catch {
+      throw new Error(`"${name}" is not valid JSON: formhouse's scripts/layouts.ts --keep writes one.`)
+    }
   }
 
   /** All whole maps of a sheet have one scale, so that two of them can be compared. */
@@ -182,16 +197,24 @@ class Places {
       const half = (wanted.wide ?? 60) / 2
       return { at: placeIn(grown, wanted), half: [half, half] }
     }
-    /** Metres a pixel. */
-    let scale = 0
-    for (const one of all) {
-      const { view, focus } = wantedOf(one)
-      if ((view !== 'map' && view !== 'layout') || focus !== undefined) continue
-      const other = await this.version(one)
-      const { half } = extentOf(other.grown, other.used)
-      scale = Math.max(scale, (2 * half[0]) / width, (2 * half[1]) / height)
+    let scale = this.#scales.get(all)
+    if (!scale) {
+      scale = (async () => {
+        /** Metres a pixel. */
+        let most = 0
+        for (const one of all) {
+          const { view, focus } = wantedOf(one)
+          if ((view !== 'map' && view !== 'layout') || focus !== undefined) continue
+          const other = await this.version(one)
+          const { half } = extentOf(other.grown, other.used)
+          most = Math.max(most, (2 * half[0]) / width, (2 * half[1]) / height)
+        }
+        return most
+      })()
+      this.#scales.set(all, scale)
     }
-    return { at: extentOf(grown, used).at, half: [(scale * width) / 2, (scale * height) / 2] }
+    const metresPerPixel = await scale
+    return { at: extentOf(grown, used).at, half: [(metresPerPixel * width) / 2, (metresPerPixel * height) / 2] }
   }
 }
 

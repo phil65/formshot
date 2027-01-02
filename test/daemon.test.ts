@@ -57,6 +57,34 @@ test('what is wrong comes back as it is, with a code', async () => {
   expect(code).toBe(1)
 })
 
+test('CLI allows --at with a custom page kind', async () => {
+  const kind = join(folder, 'anim.ts')
+  writeFileSync(
+    kind,
+    `export const build = () => ({
+      moves: true,
+      look: ({ at = 0 }, { width, height }) => ({ picture: new OffscreenCanvas(width, height), says: ['at ' + at] }),
+    })`,
+  )
+  const data = join(folder, 'empty.json')
+  writeFileSync(data, '{}')
+  const { out, err, code } = await run(
+    data,
+    '--kind',
+    kind,
+    '--at',
+    '0,1',
+    '--software',
+    '--size',
+    '64x64',
+    '-o',
+    'anim.png',
+  )
+  expect([err, code]).toEqual(['', 0])
+  expect(out).toContain('at 0')
+  expect(out).toContain('at 1')
+})
+
 test('the MCP server gives the picture and the facts', async () => {
   const child = Bun.spawn([process.execPath, CLI, 'mcp'], {
     cwd: folder,
@@ -82,13 +110,16 @@ test('the MCP server gives the picture and the facts', async () => {
   const film = [{ focus: 'house' }, { orbit: 40, seconds: 0.5 }]
   const flight = { what: JSON.stringify(house()), film, clip: { fps: 4, format: 'webm' }, save: 'around.webm' }
   send(7, 'tools/call', { name: 'take_picture', arguments: { ...SMALL, ...flight } })
+  const tall =
+    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="1600"><rect width="16" height="1600" fill="red"/></svg>'
+  send(8, 'tools/call', { name: 'take_picture', arguments: { what: tall, software: true, longest: 1568 } })
   child.stdin.end()
   const answers = (await textOf(child.stdout))
     .trim()
     .split('\n')
     .map((line) => JSON.parse(line))
   const result = (id: number) => answers.find((one) => one.id === id).result
-  expect(answers).toHaveLength(7)
+  expect(answers).toHaveLength(8)
   expect(result(1)).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'formshot' } })
   expect(result(2).tools).toHaveLength(1)
   const [image, text] = result(3).content
@@ -113,6 +144,8 @@ test('the MCP server gives the picture and the facts', async () => {
   expect(result(6).content[1].text).not.toContain('temporary')
   // The mark of its container.
   expect(Buffer.from(await Bun.file(join(folder, 'walk.webm')).bytes()).readUInt32BE(0)).toBe(0x1a45dfa3)
+  // A tall narrow image whose rounded width stayed 16 while height shrunk is still reported as resized.
+  expect(result(8).content[1].text).toContain('sent as PNG, 16 x 1568')
 })
 
 test('it leaves nothing behind, and one that was killed is replaced by one', async () => {
@@ -132,4 +165,8 @@ test('it leaves nothing behind, and one that was killed is replaced by one', asy
   expect((await answering())!.pid).toBe(process.pid)
   await next!.ended
   expect(await answering()).toBeUndefined()
+  // Aborting immediately during askDaemon does not wait for daemon startup.
+  const stop = new AbortController()
+  stop.abort(new Error('cancelled'))
+  await expect(askDaemon(readRequest({ ...SMALL, what: person }), stop.signal)).rejects.toThrow('cancelled')
 })

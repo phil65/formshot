@@ -105,6 +105,18 @@ test('a part of a sheet is a drawing, and one without a figure lies there whole'
   expect((await over(CIRCLE, full)).says).toStartWith(
     'over full.png: there is no figure before a plain background in full.png, so the whole drawing lies over',
   )
+  // A wide banner downsamples on its long side too, and multi-cell sheets reuse the parsed drawing.
+  const wideBanner = await drawing(
+    'banner.png',
+    svg('<rect x="400" y="20" width="800" height="60"/>', 'width="1600" height="100"'),
+  )
+  const multi = await own({
+    what: svg('<rect x="400" y="20" width="800" height="60"/>', 'width="1600" height="100"'),
+    over: wideBanner,
+    rows: [{ at: 0 }, { at: 0 }],
+  })
+  expect(multi.facts.pictures).toHaveLength(2)
+  expect(multi.facts.pictures[0]!.says.join()).toContain('agree in 100.0 %')
 })
 
 test('what can not be laid over a drawing says why', async () => {

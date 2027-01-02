@@ -101,6 +101,7 @@ function checked(people: unknown[]): string[] {
 
 export const build: Build = async (input, { options }) => {
   const people = Array.isArray(input) ? (input as unknown[]) : [input ?? {}]
+  if (!people.length) throw new Error('Say who to draw: at least one person, like {body: {build: woman}}.')
   const strange = Object.keys(options).find((key) => key !== 'body')
   if (strange) throw new Error(`People are not built with "${strange}": the only option is body, fine or coarse.`)
   const warnings = checked(people)

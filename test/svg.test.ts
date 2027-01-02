@@ -210,6 +210,7 @@ test('what is broken is said and not drawn', async () => {
   await expect(file('plain.svg', '<svg viewBox="0 0 9 9"/>')).rejects.toThrow('write <svg xmlns=')
   await expect(file('other.svg', '<g/>')).rejects.toThrow('begins with <g>')
   await expect(file('flat.svg', svg('', 'width="0" height="9"'))).rejects.toThrow('has no size')
+  await expect(file('zero-vb.svg', svg('', 'width="100" viewBox="0 0 0 100"'))).rejects.toThrow('has no size')
   await expect(file('page.html', '<!doctype html><p>Hello')).rejects.toThrow('only the one that formmotion makes')
   await expect(file('facts.html', '<html><meta name="formmotion-clip" content="{}">')).rejects.toThrow("can't be read")
   await expect(file('a.draw.yaml', 'shapes: []')).rejects.toThrow('`formmotion x.draw.yaml`')
@@ -288,6 +289,19 @@ test('time stands still however it is written, and what is named is waited for',
   const filled = await file('pattern.svg', pattern)
   expect(await colours(filled.png, [20, 20])).toEqual([RED])
   expect(filled.facts.console.join()).toContain('is outside')
+
+  // Missing and cyclic CSS @import rules do not hang until timeout.
+  const missingImport = await file(
+    'missing-import.svg',
+    '<style>@import url("no-such.css");</style><rect width="40" height="40" fill="red"/>',
+  )
+  expect(missingImport.facts.warnings.join()).toContain('the stylesheet "no-such.css"')
+  writeFileSync(join(beside, 'cycle.css'), '@import url("cycle.css");')
+  const cyclicImport = await file(
+    'cycle-import.svg',
+    '<style>@import url("cycle.css");</style><rect width="40" height="40" fill="red"/>',
+  )
+  expect(cyclicImport.facts.width).toBe(40)
 })
 
 test('the words: a name that is a video asks for all of it', () => {
