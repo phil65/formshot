@@ -5,8 +5,8 @@
     "": {
       "name": "formshot",
       "dependencies": {
-        "formfolk": "^0.13.0",
-        "formhouse": "^0.37.0",
+        "formfolk": "^0.14.0",
+        "formhouse": "^0.45.0",
         "mediabunny": "^1.66.8",
         "playwright-core": "^1.66.1",
         "three": "^0.188.0",
@@ -43,9 +43,11 @@
 
     "fflate": ["fflate@0.8.4", "", {}, "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="],
 
-    "formfolk": ["formfolk@0.13.0", "", { "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-Wu6hXVLoNukkDphkOFAv9QSQXKtrYr8vL0jG3uUa+W/1ElT0sIUR/ONO+G0su5OhSlIreBvXWTBzXf4dd8G4RQ=="],
+    "formfolk": ["formfolk@0.14.0", "", { "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-r594MEH31kkasl0IFLrpm5ml+wS9iBVyEDh+PUepq6/jvMs1eV4tsXjuTJqxMWatmi3qjBSe2DBoui4o9RNsug=="],
 
-    "formhouse": ["formhouse@0.37.0", "", { "dependencies": { "psychoscript": "^0.22.0" }, "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-wTL7C/C3e1/Pm4kXFEdk6vhPJLm6tqNJbtMIOIh7CujbYpFBwPR+uXkfzRPkIrSeV3RfBn4nHLF9yK380H/3AQ=="],
+    "formhouse": ["formhouse@0.45.0", "", { "dependencies": { "madmanscript": ">=0.6.0 <1.0.0" }, "peerDependencies": { "three": ">=0.187.0" }, "optionalPeers": ["three"] }, "sha512-Pd1hDy0qWRcTdVLMaKXsuiEkG5N0Ra+cYSx8hKPISqc+PSzXER49ZhYeoYSRDXGHpi+qobHEyGRjQwh2aTALMQ=="],
+
+    "madmanscript": ["madmanscript@0.6.1", "", { "dependencies": { "psychoscript": "^0.22.0" } }, "sha512-rruO3et6JUBJRzpVKx6pEXyOU4FT5mSxKBF+grvnXLI6gEBlZbsBbjUbZrn1hmyimrDmMVS5MUGcPBfPTG99MQ=="],
 
     "mediabunny": ["mediabunny@1.66.8", "", { "dependencies": { "@types/dom-mediacapture-transform": "^0.1.11", "@types/dom-webcodecs": "0.1.13" } }, "sha512-/1FZuI/nWLOxvDSNTyTh5dYaVenQvAzfBm3c+jkVCiaPeuR1rSoEKS5plM8l8cJxp2TLD3BhNNtYVp4lHkh4Og=="],
 
