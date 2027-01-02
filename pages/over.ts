@@ -167,10 +167,18 @@ function laid(drawing: Canvas, theirs: Read, size: Size, { scale, x, y }: Place)
   return { ...size, grey, figure }
 }
 
-/** How far two pictures of grey are apart when the second is moved by `dx`, `dy`; what comes in from outside is paper. */
-function apart(a: Uint8Array, b: Uint8Array, { width, height }: Size, dx: number, dy: number, paper: number): number {
+/**
+ * How far two pictures of grey are apart when the second is moved by `dx`, `dy`; what comes in from outside is paper. Not
+ * counted to its end once it is more than `most`.
+ */
+function apart(
+  a: Uint8Array,
+  b: Uint8Array,
+  { width, height }: Size,
+  { dx, dy, paper, most }: { dx: number; dy: number; paper: number; most: number },
+): number {
   let sum = 0
-  for (let y = 0; y < height; y++) {
+  for (let y = 0; y < height && sum <= most; y++) {
     const from = y - dy
     for (let x = 0; x < width; x++) {
       const of = x - dx
@@ -193,14 +201,15 @@ function smaller(grey: Uint8Array, { width, height }: Size, step: number): { gre
 
 /** Where the drawing matches best, in pixels beside where the boxes put it: what lies inside decides, a wide coat doesn't. */
 function slide(ours: Read, theirs: Laid): [dx: number, dy: number] {
-  const step = Math.max(1, Math.round(Math.max(ours.width, ours.height) / COARSE))
+  const step = Math.max(1, Math.round(ours.height / COARSE))
   const [a, b] = [smaller(ours.grey, ours, step), smaller(theirs.grey, theirs, step)]
   const paper = b.grey[0]!
   const [far, high] = [Math.round(a.height / 15), Math.round(a.height / 60)]
-  let best = { sum: Infinity, dx: 0, dy: 0 }
+  // Mostly it lies right already, and then the others are soon out.
+  let best = { sum: apart(a.grey, b.grey, a, { dx: 0, dy: 0, paper, most: Infinity }), dx: 0, dy: 0 }
   for (let dy = -high; dy <= high; dy++) {
     for (let dx = -far; dx <= far; dx++) {
-      const sum = apart(a.grey, b.grey, a, dx, dy, paper)
+      const sum = apart(a.grey, b.grey, a, { dx, dy, paper, most: best.sum })
       // Of two that are as good the nearer one.
       const nearer = sum === best.sum && Math.abs(dx) + Math.abs(dy) < Math.abs(best.dx) + Math.abs(best.dy)
       if (sum < best.sum || nearer) best = { sum, dx, dy }

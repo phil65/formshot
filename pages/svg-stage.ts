@@ -91,18 +91,16 @@ export class Stage {
 
 const HTML = 'http://www.w3.org/1999/xhtml'
 const IMPORT = 3
-/** Milliseconds to wait at most for an `@import` stylesheet, and grace after its fetch finishes. */
-const IMPORT_WAIT = 1000
-const IMPORT_GRACE = 50
 
 /** Waits for the stylesheets, pictures and fonts of an SVG, and says which there are not. */
 async function loaded(svg: SVGSVGElement): Promise<string[]> {
   const doc = svg.ownerDocument
   await Promise.all([...svg.querySelectorAll<HTMLLinkElement>('link[rel~=stylesheet][href]')].map(linked))
-  const seen = new Set<CSSStyleSheet>()
-  const seenHrefs = new Set<string>()
   const styles: string[] = []
-  for (const sheet of doc.styleSheets) styles.push(...(await imported(sheet, doc, seen, seenHrefs)))
+  for (const sheet of doc.styleSheets) {
+    const name = (sheet.ownerNode as Element).getAttribute('href') ?? ''
+    styles.push(...(await lostIn(sheet, { name, base: doc.baseURI, above: [] })))
+  }
   const pictures = [...svg.querySelectorAll('image, feImage, img')].map(async (element) => {
     const html = element.namespaceURI === HTML
     const name = element.getAttribute(html ? 'src' : 'href') ?? element.getAttribute(html ? 'srcset' : 'xlink:href')
@@ -124,30 +122,29 @@ async function loaded(svg: SVGSVGElement): Promise<string[]> {
 }
 
 const linked = (link: HTMLLinkElement) =>
-  link.namespaceURI !== HTML || link.sheet
+  link.sheet || !isLoading(link)
     ? undefined
     : new Promise<void>((done) => {
         for (const end of ['load', 'error']) link.addEventListener(end, () => done(), { once: true })
       })
 
-function resolvedHref(href: string, base: string): string | undefined {
-  try {
-    return new URL(href, base).href
-  } catch {
-    return undefined
-  }
-}
+/** One that is switched off, names nothing or is of another type is never loaded, and no event says so. */
+const isLoading = (link: HTMLLinkElement) =>
+  link.namespaceURI === HTML &&
+  !link.disabled &&
+  link.getAttribute('href')!.trim() !== '' &&
+  URL.canParse(link.href) &&
+  /^\s*(text\/css\s*(;.*)?)?$/i.test(link.type)
 
-/** What a stylesheet imports. An SVG's <style> only tells when that fails, so it is asked again and again. */
-async function imported(
+/**
+ * What is not there of a stylesheet (called `name`) and of those it imports; `above` are the addresses of those that import it.
+ * An SVG's <style> only tells when an import fails, so it is asked again and again. Nothing is given up here: one that came
+ * later would change a scene that is kept, and the job has its time limit.
+ */
+async function lostIn(
   sheet: CSSStyleSheet,
-  doc: Document,
-  seen: Set<CSSStyleSheet>,
-  seenHrefs: Set<string>,
+  { name, base, above }: { name: string; base: string; above: string[] },
 ): Promise<string[]> {
-  if (seen.has(sheet)) return []
-  seen.add(sheet)
-  if (sheet.href) seenHrefs.add(sheet.href)
   let rules: CSSRule[]
   try {
     rules = [...sheet.cssRules]
@@ -155,36 +152,25 @@ async function imported(
     // From elsewhere, so it was refused.
     return []
   }
-  const missing: string[] = []
+  // A missing one is there, too, as an empty one.
+  if (sheet.href && !rules.length && !(await fetch(sheet.href)).ok) return [`the stylesheet "${name}"`]
+  const from = sheet.href ?? base
+  const chain = [...above, withoutHash(from)]
+  const lost: string[] = []
   for (const rule of rules) {
     if (rule.type !== IMPORT) continue
-    const from = rule as CSSImportRule & { supportsText?: string | null }
-    if (from.supportsText && !CSS.supports(from.supportsText)) continue
-    const resolved = resolvedHref(from.href, sheet.href ?? doc.baseURI)
-    if (resolved && seenHrefs.has(resolved)) continue
-    const end = performance.now() + IMPORT_WAIT
-    let doneAt: number | undefined
-    const entryOf = () =>
-      resolved
-        ? (doc.defaultView?.performance.getEntriesByName(resolved, 'resource').at(-1) as
-            | (PerformanceResourceTiming & { responseStatus?: number })
-            | undefined)
-        : undefined
-    while (!from.styleSheet) {
-      const now = performance.now()
-      if (doneAt === undefined && entryOf()) doneAt = now + IMPORT_GRACE
-      if (now >= (doneAt ?? end)) break
-      await new Promise((done) => setTimeout(done, 5))
-    }
-    const status = entryOf()?.responseStatus
-    if (!from.styleSheet || (status !== undefined && status >= 400)) {
-      missing.push(`the stylesheet "${from.href}"`)
-      continue
-    }
-    missing.push(...(await imported(from.styleSheet, doc, seen, seenHrefs)))
+    const { href, supportsText } = rule as CSSImportRule & { supportsText?: string | null }
+    if (supportsText && !CSS.supports(supportsText)) continue
+    // One that imports itself, maybe by way of others, is not loaded again.
+    if (URL.canParse(href, from) && chain.includes(withoutHash(new URL(href, from).href))) continue
+    let imported: CSSStyleSheet | null
+    while (!(imported = (rule as CSSImportRule).styleSheet)) await new Promise((done) => setTimeout(done, 5))
+    lost.push(...(await lostIn(imported, { name: href, base, above: chain })))
   }
-  return missing
+  return lost
 }
+
+const withoutHash = (address: string) => address.split('#')[0]!
 
 /** By width and height, else by the viewBox; without all of them what browsers take. */
 function sizeOf(svg: SVGSVGElement): Shown['size'] {

@@ -1,5 +1,6 @@
 /** Asks the daemon, and starts it when there is none. */
 import { closeSync, openSync, readFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { CLI } from '../root.js'
 import { ShotError } from '../shot-error.js'
 import type { Job, Shot } from '../types.js'
@@ -18,13 +19,19 @@ class DaemonFault extends Error {
 
 /** Milliseconds for it to begin listening; its browser comes with the first job. */
 const START = 12_000
+/** Milliseconds for a word of it, which it has at once unless something is wrong. */
+const WAIT = 5000
 
 /** The daemon at this socket, when one answers. */
-export async function answering(socket = socketPath(), signal?: AbortSignal): Promise<Status | undefined> {
+export const answering = (socket = socketPath()): Promise<Status | undefined> => asked(socket)
+
+async function asked(socket: string, signal?: AbortSignal): Promise<Status | undefined> {
   try {
-    const limit = AbortSignal.timeout(5000)
-    const wait = signal ? AbortSignal.any([limit, signal]) : limit
-    const answer = await fetch('http://formshot/', { unix: socket, signal: wait })
+    const limit = AbortSignal.timeout(WAIT)
+    const answer = await fetch('http://formshot/', {
+      unix: socket,
+      signal: signal ? AbortSignal.any([limit, signal]) : limit,
+    })
     return (await answer.json()) as Status
   } catch {
     return undefined
@@ -39,19 +46,35 @@ function runs(pid: number): boolean {
   }
 }
 
-/** Ends it, and waits until it is gone: it closes its browser first. */
+/** Ended, but still in the list: in a container maybe nobody collects it. */
+function isZombie(pid: number): boolean {
+  try {
+    return readFileSync(`/proc/${pid}/stat`, 'latin1').includes(') Z ')
+  } catch {
+    return false
+  }
+}
+
+/** Ends it, and waits until it is gone: it closes its browser first. Undefined: there was none. Fails when it goes on. */
 export async function stopDaemon(): Promise<Status | undefined> {
   const socket = socketPath()
   const status = await answering(socket)
   if (!status) return undefined
-  try {
-    await fetch('http://formshot/stop', { method: 'POST', unix: socket, signal: AbortSignal.timeout(5000) })
-  } catch {
-    return undefined
-  }
+  const heard = await fetch('http://formshot/stop', {
+    ...{ method: 'POST', unix: socket, signal: AbortSignal.timeout(WAIT) },
+  }).then(
+    ({ ok }) => ok,
+    () => false,
+  )
   // One in this same process (a test, a host) is gone when it no longer answers.
   const there = async () => (status.pid === process.pid ? Boolean(await answering(socket)) : runs(status.pid))
-  for (let tries = 0; tries < 200 && (await there()); tries++) await Bun.sleep(50)
+  // Also when it has not heard: it may have ended by itself in this moment.
+  for (let tries = heard ? 200 : 20; await there(); tries--) {
+    if (!tries && isZombie(status.pid)) break
+    if (!tries)
+      throw new ShotError(`The daemon did not stop: process ${status.pid} still runs (${logPath()} may say why).`)
+    await Bun.sleep(50)
+  }
   return status
 }
 
@@ -62,14 +85,14 @@ async function launchDaemon(socket: string, signal?: AbortSignal): Promise<void>
   // A group of its own: it stays when the shell of whoever came first is ended.
   const child = Bun.spawn([process.execPath, CLI, 'daemon', 'run'], {
     ...{ cwd: '/', detached: true, stdin: 'ignore', stdout: log, stderr: log },
-    // As it is now: without this it gets the one this process began with, and maybe another FORMSHOT_DIR.
-    env: process.env,
+    // As it is now: without this it gets the one this process began with. The folder by its whole path, for it begins in `/`.
+    env: { ...process.env, FORMSHOT_DIR: dirname(socket) },
   })
   child.unref()
   closeSync(log)
   for (const began = Date.now(); Date.now() < began + START; await Bun.sleep(30)) {
     signal?.throwIfAborted()
-    if (await answering(socket, signal)) return
+    if (await asked(socket, signal)) return
     // Code 0: another one was quicker, and answers in a moment.
     if (child.exitCode) break
   }

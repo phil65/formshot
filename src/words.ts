@@ -1,5 +1,6 @@
 /** The words of the command, read into a request. */
 import { parseArgs } from 'node:util'
+import { isMap, parseDocument } from 'yaml'
 import type { Look } from './contract.js'
 import { clipWished, filmFirst } from './film.js'
 import { isRecord, isText, readText } from './read.js'
@@ -105,9 +106,15 @@ function shapesIn(text: string): Record<string, number> {
 
 const inBraces = (text: string): unknown => readText(isText(text) ? text : `{${text}}`, `"${text}"`)
 
+/** `sit` or `null`, where braces would make a field without a value of it. */
+function isBare(text: string): boolean {
+  const { contents } = parseDocument(`{${text}}`)
+  return !isText(text) && isMap(contents) && contents.items.some(({ value }) => value === null)
+}
+
 function rowIn(text: string): Look {
   const value = inBraces(text)
-  if (isRecord(value)) return value
+  if (isRecord(value) && !isBare(text)) return value
   throw new ShotError(`--row takes an object like '{pose: sit}', not "${text}".`)
 }
 

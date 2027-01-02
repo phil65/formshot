@@ -1,7 +1,7 @@
 /** Where the daemon listens: a folder that is this user's alone. */
 import { chmodSync, lstatSync, mkdirSync } from 'node:fs'
 import { tmpdir, userInfo } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { VERSION } from '../root.js'
 import { ShotError } from '../shot-error.js'
 
@@ -12,7 +12,7 @@ export const NEW = '.new'
 
 function folder(): string {
   const { XDG_RUNTIME_DIR, FORMSHOT_DIR } = process.env
-  if (FORMSHOT_DIR) return FORMSHOT_DIR
+  if (FORMSHOT_DIR) return resolve(FORMSHOT_DIR)
   return XDG_RUNTIME_DIR ? join(XDG_RUNTIME_DIR, 'formshot') : join(tmpdir(), `formshot-${userInfo().uid}`)
 }
 

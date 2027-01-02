@@ -3,6 +3,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { styleText } from 'formhouse/scenery'
 import { wantedOf } from '../pages/scenery-views.js'
 import { Libs } from '../src/libs.js'
 import { studioOf } from './studio.js'
@@ -71,6 +72,39 @@ test('a sheet with more than 24 versions stays fast without cache thrashing', as
   const rows = Array.from({ length: 25 }, (_, i) => ({ seed: i + 1 }))
   const { facts } = await draw({ what: small, views: ['map'], rows, width: 100, height: 100, across: true, wrap: 5 })
   expect(facts.pictures).toHaveLength(25)
+})
+
+test('a large sheet grows each version once, and the last 24 stay for the next one', async () => {
+  // Counts how often a place asks for its style, which it does once when it grows.
+  const kind = join(root, 'counted.ts')
+  writeFileSync(
+    kind,
+    `import { build as scenery } from ${JSON.stringify(join(import.meta.dir, '../pages/scenery.ts'))}
+    export const build = async (input, host) => {
+      const asked = []
+      const file = (name) => (asked.push(name), host.file(name))
+      const { look } = await scenery(input, { ...host, file })
+      return {
+        look: async (one, frame) => {
+          const before = asked.length
+          const { picture } = await look(one, frame)
+          return { picture, says: [String(asked.slice(before).filter((name) => name === 'mine').length)] }
+        },
+      }
+    }`,
+  )
+  writeFileSync(join(root, 'mine.style.ts'), (await styleText('timber'))!)
+  const what = join(root, 'counted.json')
+  const small = { style: 'mine', village: { houses: 1, ways: ['A'] }, trees: 0, outside: 'none' }
+  writeFileSync(what, JSON.stringify(small))
+  const grown = async (seeds: number[]) => {
+    const rows = seeds.map((seed) => ({ seed, view: 'map' }))
+    const { facts } = await draw({ kind, what, rows, width: 64, height: 64, across: true, wrap: 10 })
+    return facts.pictures.reduce((sum, { says }) => sum + Number(says[0]), 0)
+  }
+  expect(await grown(Array.from({ length: 30 }, (_, i) => i + 1))).toBe(30)
+  expect(await grown([1])).toBe(1)
+  expect(await grown([8, 30])).toBe(0)
 })
 
 test('a checkout gives its sources, a package what it was built to', () => {

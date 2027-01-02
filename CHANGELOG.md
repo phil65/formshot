@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- A sheet of more than 24 versions of a scenery grows each once: 25 small villages take 1.5 s and not 17.
+- An SVG whose stylesheet is missing, imports itself or is switched off is drawn, where it ran into the time limit; what is missing is
+  named in the warnings. One that is slow is waited for.
+- `--at` goes with a page entry of your own, and `--row` refuses what has no fields (`null`, `sit`, a list).
+- What could only crash says what is wrong: a film's size beyond 16 to 8192, an SVG without a height, no people at all, an unknown field
+  in the view of a film, a `before` that is no JSON.
+- `formshot daemon stop` fails, with the process, when the daemon goes on; `FORMSHOT_DIR` may be a relative path.
+- Each MCP server has its own temporary clips, removed when that server ends and not only with its process; once ended it
+  neither reads nor writes.
 - `formshot old.scenery.yaml` draws a place that formhouse grows, a village or a city: `--view map` is its plan, north up, with ways,
   plots, fronts and heights, without building anything; `above`, a side, `square` and the ids of ways, plots and things look at it in 3D,
   with `time: evening` or `night` as well. `layout` has streets and plots alone, without growing a house, and with `before` what they were

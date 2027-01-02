@@ -28,6 +28,12 @@ describe('the words of the command', () => {
     expect(() => readWords(['{}', '--veiw', 'a'])).toThrow('--help')
     expect(() => readWords(['{}', '--row', '[1, 2]'])).toThrow('--row takes an object')
     expect(() => readWords(['{}', '--row', '\nnull'])).toThrow('--row takes an object')
+    for (const bare of ['null', 'sit', '3', 'seed:2', 'pose: sit, tired'])
+      expect(() => readWords(['{}', '--row', bare])).toThrow('--row takes an object')
+    const rows = ['seed: 2, village: null', '{seed: 2, village: }', 'seed: 2, village:']
+    expect(readWords(['{}', ...rows.flatMap((row) => ['--row', row])]).request.rows).toEqual(
+      rows.map(() => ({ seed: 2, village: null })),
+    )
   })
 })
 
