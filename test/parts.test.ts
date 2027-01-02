@@ -1,12 +1,12 @@
 /** What needs no browser: the queue, what an MCP client is sent, and how it gets there. */
 import { expect, test } from 'bun:test'
 import { existsSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { forModel } from '../src/for-model.js'
 import { handleRequest, startMcpServer } from '../src/mcp.js'
 import { Queue } from '../src/queue.js'
 import { ROOT } from '../src/root.js'
-import { KEPT, temporaryClip } from '../src/temporary.js'
+import { KEPT, TemporaryClips } from '../src/temporary.js'
 
 test('a job that is cancelled leaves the queue at once', async () => {
   const queue = new Queue(1)
@@ -98,11 +98,55 @@ test('a large answer arrives whole, also when it is read slowly', async () => {
   expect(bytes).toBe(3_000_000)
 })
 
-test('only the last temporary clips stay', () => {
-  const paths = Array.from({ length: KEPT + 2 }, () => {
-    const path = temporaryClip('webm')
+test('only the last temporary clips stay, each server has its own, and none when it ends', () => {
+  const [clips, others] = [new TemporaryClips(), new TemporaryClips()]
+  const made = (by: TemporaryClips) => {
+    const path = by.next('webm')
     writeFileSync(path, '')
     return path
-  })
+  }
+  const other = made(others)
+  const paths = Array.from({ length: KEPT + 2 }, () => made(clips))
   expect(paths.map((path) => existsSync(path))).toEqual(paths.map((_, i) => i >= 2))
+  clips.remove()
+  expect(paths.some((path) => existsSync(path)) || existsSync(dirname(paths[0]!))).toBe(false)
+  expect(existsSync(other)).toBe(true)
+  others.remove()
+})
+
+test('MCP server does not emit error responses after shutdown signal aborts', async () => {
+  const answers: unknown[] = []
+  const stop = new AbortController()
+  const request = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'take_picture', arguments: { what: 'nothing.yaml' } },
+  })
+  stop.abort(new Error('shutdown'))
+  await startMcpServer({
+    input: new Response(`${request}\n`).body!,
+    write: async (line) => void answers.push(JSON.parse(line)),
+    signal: stop.signal,
+  })
+  expect(answers).toEqual([])
+})
+
+test('a server that is ended reads and writes no more', async () => {
+  const lines: string[] = []
+  const stop = new AbortController()
+  let cancelled = false
+  let feed!: ReadableStreamDefaultController<Uint8Array>
+  const input = new ReadableStream<Uint8Array>({
+    start: (controller) => void (feed = controller),
+    cancel: () => void (cancelled = true),
+  })
+  const server = startMcpServer({ input, write: async (line) => void lines.push(line), signal: stop.signal })
+  feed.enqueue(new TextEncoder().encode('junk\n'))
+  while (!lines.length) await Bun.sleep(1)
+  stop.abort(new Error('shutdown'))
+  await server
+  expect(input.locked).toBe(false)
+  expect(cancelled).toBe(true)
+  expect(lines).toHaveLength(1)
 })

@@ -8,7 +8,7 @@ import { until } from './queue.js'
 import { VERSION } from './root.js'
 import { shoot } from './shoot.js'
 import { messageOf, ShotError } from './shot-error.js'
-import { KEPT, temporaryClip } from './temporary.js'
+import { KEPT, TemporaryClips } from './temporary.js'
 import type { Request } from './types.js'
 import { clipFor, write, type Written } from './video.js'
 
@@ -77,7 +77,7 @@ ${FILM_GUIDE}`,
       kind: {
         ...words,
         description:
-          'house, piece, scenery, person, svg, page, or the file of a page entry of your own. Default: by the name and what is in it.',
+          'house, piece, scenery, person, svg, formmotion, page, or the file of a page entry of your own. Default: by the name and what is in it.',
       },
       film: {
         description:
@@ -165,8 +165,16 @@ function filesText(files: Written | undefined, whole: boolean): string[] {
   return [whole ? path : `${path} has the whole picture, as PNG`]
 }
 
+/** Of those who call the tool without a server: until this process ends. */
+const ownClips = new TemporaryClips()
+
 /** Never throws: what is wrong is an answer, too. */
-export async function callTool(name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<ToolResult> {
+export async function callTool(
+  name: string,
+  args: Record<string, unknown>,
+  signal?: AbortSignal,
+  clips = ownClips,
+): Promise<ToolResult> {
   if (name !== TOOL.name) return failed(`There is no tool "${name}", only ${TOOL.name}.`)
   const { save, longest, ...given } = args
   try {
@@ -179,10 +187,10 @@ export async function callTool(name: string, args: Record<string, unknown>, sign
     // Whoever has cancelled doesn't expect files any more.
     signal?.throwIfAborted()
     const { png, facts } = shot
-    const to = save ?? (facts.clip && temporaryClip(facts.clip.format))
+    const to = save ?? (facts.clip && clips.next(facts.clip.format))
     const files = to === undefined ? undefined : write(to, shot)
     const { bytes, mimeType, width, height } = await forModel(png, facts, most)
-    const whole = width === facts.width && mimeType === 'image/png'
+    const whole = width === facts.width && height === facts.height && mimeType === 'image/png'
     const sent = whole ? '' : `sent as ${mimeType === 'image/png' ? 'PNG' : 'JPEG'}, ${width} x ${height}`
     const text = [
       ...filesText(files, whole),
@@ -205,6 +213,7 @@ export async function callTool(name: string, args: Record<string, unknown>, sign
 export async function handleRequest(
   { id, method, params: given }: JsonRpcRequest,
   signal?: AbortSignal,
+  clips?: TemporaryClips,
 ): Promise<JsonRpcResponse | null> {
   if (id === undefined) return null
   const wrong = (code: number, message: string, data?: unknown): JsonRpcResponse => ({
@@ -248,7 +257,9 @@ export async function handleRequest(
     case 'tools/list':
       return answer({ tools: [TOOL] })
     case 'tools/call':
-      return answer(await callTool(String(params.name), isRecord(params.arguments) ? params.arguments : {}, signal))
+      return answer(
+        await callTool(String(params.name), isRecord(params.arguments) ? params.arguments : {}, signal, clips),
+      )
     default:
       return wrong(-32601, `Method not found: ${method}`)
   }
@@ -269,7 +280,10 @@ export async function startMcpServer({
   signal = new AbortController().signal,
 }: McpStreams = {}): Promise<void> {
   const running = new Map<unknown, AbortController>()
-  const send = (response: JsonRpcResponse) => write(`${JSON.stringify(response)}\n`)
+  const clips = new TemporaryClips()
+  const send = async (response: JsonRpcResponse) => {
+    if (!signal.aborted) await write(`${JSON.stringify(response)}\n`)
+  }
   const wrong = (id: JsonRpcResponse['id'], code: number, message: string) =>
     send({ jsonrpc: '2.0', id, error: { code, message } })
 
@@ -288,10 +302,10 @@ export async function startMcpServer({
     const stop = new AbortController()
     if (id !== undefined) running.set(id, stop)
     try {
-      const response = await handleRequest({ ...asked, id }, AbortSignal.any([signal, stop.signal]))
+      const response = await handleRequest({ ...asked, id }, AbortSignal.any([signal, stop.signal]), clips)
       if (response && !stop.signal.aborted) await send(response)
     } catch (error) {
-      if (id !== undefined) await wrong(id, -32603, messageOf(error))
+      if (id !== undefined && !stop.signal.aborted) await wrong(id, -32603, messageOf(error))
     } finally {
       running.delete(id)
     }
@@ -299,22 +313,30 @@ export async function startMcpServer({
 
   const answers = new Set<Promise<void>>()
   const begin = (line: string) => {
-    if (!line.trim()) return
+    if (signal.aborted || !line.trim()) return
     const answer = take(line).finally(() => answers.delete(answer))
     answers.add(answer)
   }
+  const reader = input.getReader()
   const read = async () => {
     let rest = ''
     const decoder = new TextDecoder()
-    for await (const chunk of input) {
-      const lines = (rest + decoder.decode(chunk, { stream: true })).split('\n')
+    for (let { value, done } = await reader.read(); !done; { value, done } = await reader.read()) {
+      const lines = (rest + decoder.decode(value, { stream: true })).split('\n')
       rest = lines.pop()!
       lines.forEach(begin)
     }
     begin(rest)
   }
-  await until(signal, read()).catch((error: unknown) => {
+  try {
+    await until(signal, read())
+  } catch (error) {
     if (!signal.aborted) throw error
-  })
-  await Promise.all(answers)
+  } finally {
+    // Nobody reads on: whoever writes to it hears of that.
+    if (signal.aborted) reader.cancel(signal.reason).catch(() => {})
+    reader.releaseLock()
+    await Promise.all(answers)
+    clips.remove()
+  }
 }

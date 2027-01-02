@@ -39,6 +39,8 @@ async function file(name: string): Promise<Uint8Array | null> {
 
 async function photograph({ width, height }: { width: number; height: number }): Promise<ImageBitmap> {
   const answer = await fetch(`/-/photograph?width=${width}&height=${height}`)
+  if (!answer.ok)
+    throw new RangeError(`The page could not be photographed (${width} x ${height}, HTTP ${answer.status}).`)
   return createImageBitmap(await answer.blob())
 }
 

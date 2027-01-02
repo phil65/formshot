@@ -105,6 +105,23 @@ test('a part of a sheet is a drawing, and one without a figure lies there whole'
   expect((await over(CIRCLE, full)).says).toStartWith(
     'over full.png: there is no figure before a plain background in full.png, so the whole drawing lies over',
   )
+  // A sheet of several has read the drawing once.
+  const wideBanner = await drawing(
+    'banner.png',
+    svg('<rect x="400" y="20" width="800" height="60"/>', 'width="1600" height="100"'),
+  )
+  const multi = await own({
+    what: svg('<rect x="400" y="20" width="800" height="60"/>', 'width="1600" height="100"'),
+    over: wideBanner,
+    rows: [{ at: 0 }, { at: 0 }],
+  })
+  expect(multi.facts.pictures).toHaveLength(2)
+  expect(multi.facts.pictures[0]!.says.join()).toContain('agree in 100.0 %')
+  // A speck beside a small figure in a wide picture moves its box: the place is looked for to the pixel there, too.
+  const bar = '<rect x="800" y="5" width="10" height="40"/>'
+  const long = 'width="1600" height="50"'
+  const speck = await drawing('speck.png', svg(`${bar}<rect x="815" y="20" width="1" height="1"/>`, long))
+  expect((await over(svg(bar, long), speck)).shares[0]).toBeGreaterThan(99)
 })
 
 test('what can not be laid over a drawing says why', async () => {

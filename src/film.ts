@@ -7,6 +7,7 @@ import { dirname, resolve } from 'node:path'
 import type { ClipWish, Request } from './types.js'
 import { isRecord, isText, pathOf, readText } from './read.js'
 import { isIn, placeOf } from './root-of.js'
+import { SIDE } from './sheet.js'
 import { ShotError } from './shot-error.js'
 
 const FILE = /\.film\.(ya?ml|json)$/i
@@ -60,10 +61,15 @@ function filmIn(text: unknown, name: string, folder: string): Film {
 }
 
 function sizeIn(size: unknown, name: string): [number, number] {
-  if (Array.isArray(size) && size.length === 2 && size.every((side) => typeof side === 'number' && side > 0))
+  const [least, most] = SIDE
+  if (
+    Array.isArray(size) &&
+    size.length === 2 &&
+    size.every((side) => typeof side === 'number' && side >= least && side <= most)
+  )
     return [size[0], size[1]]
   throw new ShotError(
-    `The size in ${name} is [width, height] in pixels, like [1920, 1080], not ${JSON.stringify(size)}.`,
+    `The size in ${name} is [width, height] in pixels (${least} to ${most}), like [1920, 1080], not ${JSON.stringify(size)}.`,
   )
 }
 

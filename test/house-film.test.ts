@@ -76,6 +76,12 @@ test('a span of it, and single seconds as pictures', async () => {
   expect(video).toBeUndefined()
   expect(facts.pictures.map(({ says }) => says)).toEqual([['second 0.2 of 1, shot 1'], ['second 0.8 of 1, shot 2']])
   await expect(draw({ what: house(), film: tour, rows: [{ at: 3 }] })).rejects.toThrow('from 0 to 1 s, not to 3')
+  await expect(draw({ what: house(), film: tour, rows: [{ at: null as never }] })).rejects.toThrow(
+    'at is a number of seconds',
+  )
+  await expect(draw({ what: house(), views: [{ film: tour, second: 1 }] })).rejects.toThrow(
+    'A film view has no "second"',
+  )
 })
 
 test('a film with errors is not drawn, and each of them is named', async () => {

@@ -1,8 +1,9 @@
 /** The words of the command, read into a request. */
 import { parseArgs } from 'node:util'
+import { isMap, parseDocument } from 'yaml'
 import type { Look } from './contract.js'
 import { clipWished, filmFirst } from './film.js'
-import { isText, readText } from './read.js'
+import { isRecord, isText, readText } from './read.js'
 import { messageOf, ShotError } from './shot-error.js'
 import type { ClipWish, Request } from './types.js'
 import { clipFor } from './video.js'
@@ -105,6 +106,18 @@ function shapesIn(text: string): Record<string, number> {
 
 const inBraces = (text: string): unknown => readText(isText(text) ? text : `{${text}}`, `"${text}"`)
 
+/** `sit` or `null`, where braces would make a field without a value of it. */
+function isBare(text: string): boolean {
+  const { contents } = parseDocument(`{${text}}`)
+  return !isText(text) && isMap(contents) && contents.items.some(({ value }) => value === null)
+}
+
+function rowIn(text: string): Look {
+  const value = inBraces(text)
+  if (isRecord(value) && !isBare(text)) return value
+  throw new ShotError(`--row takes an object like '{pose: sit}', not "${text}".`)
+}
+
 /** Every value of each with every value of the others. */
 export function crossed(lists: Record<string, unknown[]>): Look[] {
   return Object.entries(lists)
@@ -138,7 +151,7 @@ export function readWords(args: string[]): Command {
     ...(values.film !== undefined && { film: values.film }),
     ...(values.kind !== undefined && { kind: values.kind }),
     ...(view && { views: all(view).map((one) => (isText(one) ? (inBraces(one) as Look) : one)) }),
-    rows: row ? row.flatMap((text) => rows.map((one) => ({ ...one, ...(inBraces(text) as Look) }))) : rows,
+    rows: row ? row.flatMap((text) => rows.map((one) => ({ ...one, ...rowIn(text) }))) : rows,
     ...(clip && { clip }),
     ...(body !== undefined && { options: { body } }),
     ...(size !== undefined && sizeIn(size)),

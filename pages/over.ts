@@ -38,6 +38,7 @@ function canvasOf({ width, height }: Size, fill: string): CanvasRenderingContext
 export interface Drawing {
   canvas: Canvas
   shrunk: number
+  read: Read
 }
 
 /** The drawing, or the part of it that was asked for, on white. */
@@ -58,7 +59,7 @@ export async function drawingOf({ name, type, data, cut }: Over): Promise<Drawin
     const size = { width: Math.max(1, Math.round(wide * shrunk)), height: Math.max(1, Math.round(tall * shrunk)) }
     const pen = canvasOf(size, PAPER)
     pen.drawImage(image, left, top, wide, tall, 0, 0, size.width, size.height)
-    return { canvas: pen.canvas, shrunk }
+    return { canvas: pen.canvas, shrunk, read: read(pen) }
   } finally {
     image.close()
   }
@@ -166,10 +167,18 @@ function laid(drawing: Canvas, theirs: Read, size: Size, { scale, x, y }: Place)
   return { ...size, grey, figure }
 }
 
-/** How far two pictures of grey are apart when the second is moved by `dx`, `dy`; what comes in from outside is paper. */
-function apart(a: Uint8Array, b: Uint8Array, { width, height }: Size, dx: number, dy: number, paper: number): number {
+/**
+ * How far two pictures of grey are apart when the second is moved by `dx`, `dy`; what comes in from outside is paper. Not
+ * counted to its end once it is more than `most`.
+ */
+function apart(
+  a: Uint8Array,
+  b: Uint8Array,
+  { width, height }: Size,
+  { dx, dy, paper, most }: { dx: number; dy: number; paper: number; most: number },
+): number {
   let sum = 0
-  for (let y = 0; y < height; y++) {
+  for (let y = 0; y < height && sum <= most; y++) {
     const from = y - dy
     for (let x = 0; x < width; x++) {
       const of = x - dx
@@ -196,10 +205,11 @@ function slide(ours: Read, theirs: Laid): [dx: number, dy: number] {
   const [a, b] = [smaller(ours.grey, ours, step), smaller(theirs.grey, theirs, step)]
   const paper = b.grey[0]!
   const [far, high] = [Math.round(a.height / 15), Math.round(a.height / 60)]
-  let best = { sum: Infinity, dx: 0, dy: 0 }
+  // Mostly it lies right already, and then the others are soon out.
+  let best = { sum: apart(a.grey, b.grey, a, { dx: 0, dy: 0, paper, most: Infinity }), dx: 0, dy: 0 }
   for (let dy = -high; dy <= high; dy++) {
     for (let dx = -far; dx <= far; dx++) {
-      const sum = apart(a.grey, b.grey, a, dx, dy, paper)
+      const sum = apart(a.grey, b.grey, a, { dx, dy, paper, most: best.sum })
       // Of two that are as good the nearer one.
       const nearer = sum === best.sum && Math.abs(dx) + Math.abs(dy) < Math.abs(best.dx) + Math.abs(best.dy)
       if (sum < best.sum || nearer) best = { sum, dx, dy }
@@ -213,7 +223,7 @@ const percent = (share: number) => `${(100 * share).toFixed(1)} %`
 /** The picture over the drawing, and what there is to say about how they agree. */
 export function laidOver(
   picture: CanvasImageSource,
-  { canvas: drawing, shrunk }: Drawing,
+  { canvas: drawing, shrunk, read: theirs }: Drawing,
   name: string,
   size: Size,
   background = PAPER,
@@ -221,7 +231,6 @@ export function laidOver(
   const pen = canvasOf(size, background)
   pen.drawImage(picture, 0, 0, size.width, size.height)
   const ours = read(pen)
-  const theirs = read(drawing.getContext('2d', { willReadFrequently: true })!)
   const found = hasFigure(ours) && hasFigure(theirs)
   let over: Laid
   let says: string

@@ -160,7 +160,8 @@ Whoever works on how formhouse lays out villages and cities has to see many of t
 - **The map is drawn from the data**, on a canvas of its own: growing takes 0.25 s (`fachwerk`) to 2 s (`downtown`), and nothing is built. What is wrong
   with a layout (streets that lead nowhere, houses that turn away, gaps) is seen there better than in 3D. All maps of a sheet have one scale.
 - **Grown in the page** as a piece is, with the formhouse of the bundle: styles that are files run in its sandbox there.
-- **24 versions stay grown, 3 stay built** (a city is some 100 MB); all are built by one `SceneryBuilder`.
+- **24 versions stay grown, 3 stay built** (a city is some 100 MB); all are built by one `SceneryBuilder`. A larger sheet has all
+  of its own until it is done.
 - **The sources of a checkout** are bundled in the place of its `dist`. Building it first took 10 s each time, and whoever
   forgot it judged a picture of the old code. A package from npm has no `src` and is taken as before.
 - The cameras are those of contexter's editor, a little simpler. They belong into formhouse, like the pages of the other kinds (Later).

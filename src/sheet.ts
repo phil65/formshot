@@ -48,7 +48,12 @@ type Size = { width: number; height: number }
 
 /** `own` as far as nobody asked for something else, in its proportions and not beyond what a side may have. */
 export function fitted({ width, height, free = [] }: Size & { free?: (keyof Size)[] }, own: Size | undefined): Size {
-  if (!own || !free.length) return { width, height }
+  if (
+    !own ||
+    !free.length ||
+    !(Number.isFinite(own.width) && Number.isFinite(own.height) && own.width > 0 && own.height > 0)
+  )
+    return { width, height }
   const [least, most] = SIDE
   const scale = free.length > 1 ? 1 : free[0] === 'width' ? height / own.height : width / own.width
   const [short, long] = [Math.min(own.width, own.height), Math.max(own.width, own.height)]
@@ -109,6 +114,7 @@ export const looksOf = ({ views, rows }: Pick<SheetWishes, 'views' | 'rows'>): L
   rows.flatMap(({ label: _, ...rest }) => views.map(({ label: __, ...view }) => ({ ...rest, ...view })))
 
 export function planSheet({ views, rows, width, height, background, labels, across, wrap }: SheetWishes): Plan {
+  if (!views.length || !rows.length) throw new ShotError('There is nothing to draw: at least one view and one row.')
   const many = views.length * rows.length > 1
   const line = (labels ?? many) ? LINE : 0
   const tall = height + line

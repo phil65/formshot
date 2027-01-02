@@ -19,7 +19,7 @@ import { PlaceStage } from './scenery-stage.js'
 import { ThingStage } from './scenery-thing.js'
 import { lookoutOf, placeIn, thingIn, VIEW_FIELDS, wantedOf } from './scenery-views.js'
 
-/** So many versions stay grown for the next look, or all of a larger sheet. */
+/** So many versions stay grown for the next look; a larger sheet has all of its own until it is done. */
 const KEPT = 24
 /** One of them says how a place is laid out: a row that brings another one has no use for the one of the file. */
 const LAYOUTS = ['village', 'city', 'layout']
@@ -54,8 +54,17 @@ export const build: Build = async (input, host) => {
   return { look: (look, frame) => places.look(look, frame) }
 }
 
+/** What a sheet needs again for each of its pictures. */
+interface Sheet {
+  versions: Map<string, Promise<Version>>
+  /** Metres a pixel. */
+  scale?: Promise<number>
+}
+
 class Places {
   #grown = new Map<string, Promise<Version>>()
+  /** By `frame.all`, and gone with it. */
+  #sheets = new WeakMap<Look[], Sheet>()
   #memory = new SceneryMemory()
   /** Only there once somebody wants more than a map. */
   #stage: PlaceStage | undefined
@@ -72,9 +81,20 @@ class Places {
     return (isPlan ? 'layout ' : '') + keyOf(versionOf(this.file, look))
   }
 
-  version(look: Look): Promise<Version> {
+  #sheetOf(all: Look[]): Sheet {
+    const sheet = this.#sheets.get(all) ?? { versions: new Map() }
+    this.#sheets.set(all, sheet)
+    return sheet
+  }
+
+  version(look: Look, all: Look[]): Promise<Version> {
     const key = this.#keyOf(look)
-    const version = this.#grown.get(key) ?? this.#grow(versionOf(this.file, look), wantedOf(look).view === 'layout')
+    const { versions } = this.#sheetOf(all)
+    const version =
+      versions.get(key) ??
+      this.#grown.get(key) ??
+      this.#grow(versionOf(this.file, look), wantedOf(look).view === 'layout')
+    versions.set(key, version)
     this.#grown.delete(key)
     this.#grown.set(key, version)
     version.catch(() => this.#grown.delete(key))
@@ -110,7 +130,7 @@ class Places {
 
   async look(look: Look, frame: Frame): Promise<Taken> {
     const wanted = wantedOf(look)
-    const { grown, used, seconds, warnings } = await this.version(look)
+    const { grown, used, seconds, warnings } = await this.version(look, frame.all)
     if (wanted.view === 'alone') {
       const { piece, turn } = thingIn(grown, wanted)
       this.#things ??= new ThingStage()
@@ -171,27 +191,35 @@ class Places {
       throw new Error(
         `There is no file "${name}" beside the scenery: formhouse's scripts/layouts.ts --keep writes one.`,
       )
-    return (JSON.parse(new TextDecoder().decode(file)) as Record<string, Before>)[seed]
+    try {
+      return (JSON.parse(new TextDecoder().decode(file)) as Record<string, Before>)[seed]
+    } catch {
+      throw new Error(`"${name}" is not valid JSON: formhouse's scripts/layouts.ts --keep writes one.`)
+    }
   }
 
   /** All whole maps of a sheet have one scale, so that two of them can be compared. */
   async #extent(look: Look, { all, width, height }: Frame): Promise<Extent> {
     const wanted = wantedOf(look)
-    const { grown, used } = await this.version(look)
+    const { grown, used } = await this.version(look, all)
     if (wanted.focus !== undefined) {
       const half = (wanted.wide ?? 60) / 2
       return { at: placeIn(grown, wanted), half: [half, half] }
     }
-    /** Metres a pixel. */
+    const scale = await (this.#sheetOf(all).scale ??= this.#scaleOf(all, { width, height }))
+    return { at: extentOf(grown, used).at, half: [(scale * width) / 2, (scale * height) / 2] }
+  }
+
+  async #scaleOf(all: Look[], { width, height }: Pick<Frame, 'width' | 'height'>): Promise<number> {
     let scale = 0
     for (const one of all) {
       const { view, focus } = wantedOf(one)
       if ((view !== 'map' && view !== 'layout') || focus !== undefined) continue
-      const other = await this.version(one)
-      const { half } = extentOf(other.grown, other.used)
+      const { grown, used } = await this.version(one, all)
+      const { half } = extentOf(grown, used)
       scale = Math.max(scale, (2 * half[0]) / width, (2 * half[1]) / height)
     }
-    return { at: extentOf(grown, used).at, half: [(scale * width) / 2, (scale * height) / 2] }
+    return scale
   }
 }
 

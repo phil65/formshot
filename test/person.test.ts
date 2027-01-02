@@ -40,4 +40,5 @@ test('says what there is instead', async () => {
   await expect(draw({ what: anna, views: ['nose'] })).rejects.toThrow('There is no view "nose". There are: front')
   await expect(draw({ what: anna, rows: [{ pose: 'fly' }] })).rejects.toThrow('There is no pose "fly"')
   await expect(draw({ what: anna, options: { body: 'tiny' } })).rejects.toThrow('There are: fine, coarse')
+  await expect(draw({ what: '[]', kind: 'person' })).rejects.toThrow('at least one person')
 })

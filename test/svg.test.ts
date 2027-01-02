@@ -1,8 +1,9 @@
-import { expect, test } from 'bun:test'
+import { expect, spyOn, test } from 'bun:test'
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readRequest, type Request } from '../src/index.js'
+import { PageFiles } from '../src/page-files.js'
 import { readWords } from '../src/words.js'
 import { inside } from './inside.js'
 import { sizeOf, studioOf } from './studio.js'
@@ -40,6 +41,7 @@ writeFileSync(
 )
 
 const RED = '255,0,0'
+const BLUE = '0,0,255'
 const WHITE = '255,255,255'
 
 test('an SVG that moves: each second is its own picture, whatever was drawn before', async () => {
@@ -210,6 +212,7 @@ test('what is broken is said and not drawn', async () => {
   await expect(file('plain.svg', '<svg viewBox="0 0 9 9"/>')).rejects.toThrow('write <svg xmlns=')
   await expect(file('other.svg', '<g/>')).rejects.toThrow('begins with <g>')
   await expect(file('flat.svg', svg('', 'width="0" height="9"'))).rejects.toThrow('has no size')
+  await expect(file('zero-vb.svg', svg('', 'width="100" viewBox="0 0 0 100"'))).rejects.toThrow('has no size')
   await expect(file('page.html', '<!doctype html><p>Hello')).rejects.toThrow('only the one that formmotion makes')
   await expect(file('facts.html', '<html><meta name="formmotion-clip" content="{}">')).rejects.toThrow("can't be read")
   await expect(file('a.draw.yaml', 'shapes: []')).rejects.toThrow('`formmotion x.draw.yaml`')
@@ -288,6 +291,60 @@ test('time stands still however it is written, and what is named is waited for',
   const filled = await file('pattern.svg', pattern)
   expect(await colours(filled.png, [20, 20])).toEqual([RED])
   expect(filled.facts.console.join()).toContain('is outside')
+
+  // Missing and cyclic CSS @import rules do not hang until timeout.
+  const missingImport = await file(
+    'missing-import.svg',
+    '<style>@import url("no-such.css");</style><rect width="40" height="40" fill="red"/>',
+  )
+  expect(missingImport.facts.warnings.join()).toContain('the stylesheet "no-such.css"')
+  writeFileSync(join(beside, 'cycle.css'), '@import url("cycle.css");')
+  const cyclicImport = await file(
+    'cycle-import.svg',
+    '<style>@import url("cycle.css");</style><rect width="40" height="40" fill="red"/>',
+  )
+  expect(cyclicImport.facts.width).toBe(40)
+  expect(cyclicImport.facts.warnings).toEqual([])
+})
+
+test('a stylesheet that is slow is waited for, and one that never comes is not', async () => {
+  const beside = mkdtempSync(join(folder, 'slow-'))
+  const write = (name: string, text: string) => (writeFileSync(join(beside, name), text), join(beside, name))
+  write('red.css', 'rect { fill: red }')
+  // Both ways lead to the same one.
+  write('one.css', '@import "red.css";')
+  write('two.css', '@import "red.css"; @import "one.css"; @import "two.css#x"; @import "none.css";')
+  const rect = '<rect width="40" height="40" fill="blue"/>'
+  const slow = write('slow.svg', svg(`<style>@import "one.css"; @import "two.css"; @import "";</style>${rect}`))
+  const serve = PageFiles.prototype.serve
+  const spy = spyOn(PageFiles.prototype, 'serve').mockImplementation(async function (this: PageFiles, context) {
+    await serve.call(this, context)
+    await context.route('**/red.css', async (route) => {
+      await Bun.sleep(1500)
+      await route.fallback()
+    })
+  })
+  try {
+    for (const kept of [false, true]) {
+      const { png, facts } = await own({ what: slow })
+      expect(await colours(png, [20, 20])).toEqual([RED])
+      expect(facts.kept).toBe(kept)
+      expect(facts.warnings.map((line) => line.split('.')[0])).toEqual(['Not in it: the stylesheet "none'])
+    }
+  } finally {
+    spy.mockRestore()
+  }
+  const link = (more: string) => `<link xmlns="http://www.w3.org/1999/xhtml" rel="stylesheet" ${more}/>`
+  const links = ['href="red.css" disabled=""', 'href=""', 'href="http://["', 'href="red.css" type="text/less"']
+  const off = write('links.svg', svg(links.map(link).join('') + rect))
+  expect(await colours((await own({ what: off, timeout: 30 })).png, [20, 20])).toEqual([BLUE])
+  const on = write(
+    'link.svg',
+    svg(link('href="red.css" type="text/css; charset=utf-8"') + link('href="no.css"') + rect),
+  )
+  const { png, facts } = await own({ what: on, timeout: 30 })
+  expect(await colours(png, [20, 20])).toEqual([RED])
+  expect(facts.warnings.join()).toContain('the stylesheet "no.css"')
 })
 
 test('the words: a name that is a video asks for all of it', () => {
